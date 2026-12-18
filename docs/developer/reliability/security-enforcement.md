@@ -177,3 +177,9 @@ unavailable -> arming -> armed -> tripped -> draining -> stopped
 | 任意のローカルOriginからAPIアクセス | token/Host/Originと操作scopeに基づき拒否 |
 
 **この表の合格は設計のみでは得られない。** 合否は [verification-protocol.md](verification-protocol.md) に記載した環境・fixture・観測ログをIssue/PRへ残す。
+
+## 実装状態（2026-12-18時点）
+
+- 実装済み（純粋な判定関数）: `packages/host/src/network-policy.ts`。URLの厳格な正規化（scheme・userinfo・非標準IPv4表現の拒否）、アドレスの公開／非公開判定（IPv4-mapped・NAT64の埋め込みIPv4を含む）、明示CIDR許可つきの候補絞り込み。不正CIDRは無視し、一覧で返す。
+- 未実装: DNS解決、接続先の固定（ピン留め）、接続後の実アドレス検証、TLS検証の強制、リダイレクトの再認可、ブラウザ経路の制御。これらは [Issue #82](https://github.com/tomiya7688/Open_scraping/issues/82) で扱う。
+- 上記の未実装がある間は、通信先検証を「完了」と表示しない。

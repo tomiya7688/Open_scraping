@@ -3,3 +3,4 @@ export * from "./protocol.js";
 export * from "./registry.js";
 export * from "./flow-catalog.js";
 export * from "./loopback-api.js";
+export * from "./network-policy.js";
