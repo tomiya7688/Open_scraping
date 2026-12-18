@@ -295,3 +295,161 @@ test("execution plan rejects dependency cycles", () => {
     )
   );
 });
+
+// 配列の先頭にあるノードでも、参照先（依存先）が先に呼ばれることを確かめる。
+test("runs a dependency before a consumer that is listed first in the array", async () => {
+  const flow = {
+    schema_version: "0.3",
+    kind: "flow",
+    id: "reference-order",
+    inputs: {
+      value: {
+        type: "example.text/v1",
+        value: "ok"
+      }
+    },
+    components: {
+      custom: {
+        implementation: "example.anything",
+        implementation_version: "1.0.0",
+        contract: "example.anything/v1",
+        config: {}
+      }
+    },
+    nodes: [
+      {
+        id: "consumer",
+        component: "custom",
+        operation: "dependent",
+        inputs: {
+          value: { $ref: "nodes.producer.outputs.value" }
+        }
+      },
+      {
+        id: "producer",
+        component: "custom",
+        operation: "source",
+        inputs: {
+          value: { $ref: "flow.inputs.value" }
+        }
+      }
+    ],
+    execution: {
+      max_parallel_nodes: 1,
+      timeout_ms: 10000,
+      on_node_failure: "stop"
+    },
+    outputs: {
+      result: { $ref: "nodes.consumer.outputs.value" }
+    }
+  };
+
+  const invoker = new MockInvoker(async (request) =>
+    terminal(request.operation_id, "succeeded", {
+      value: request.inputs.value
+    })
+  );
+
+  const created = createFlowRun(flow, invoker, {
+    run_id: "run-reference-order"
+  });
+  assert.equal(created.ok, true);
+
+  const snapshot = await created.value.start();
+
+  assert.deepEqual(
+    invoker.requests.map((request) => request.node_id),
+    ["producer", "consumer"]
+  );
+  assert.equal(snapshot.status, "succeeded");
+  assert.equal(snapshot.outputs.result, "ok");
+});
+
+// 互いに依存しない2ノードは、一方の完了を待たずに両方とも開始されることを確かめる。
+test("starts independent nodes without waiting for each other to finish", async () => {
+  const flow = {
+    schema_version: "0.3",
+    kind: "flow",
+    id: "parallel-start",
+    inputs: {
+      value: {
+        type: "example.text/v1",
+        value: "ok"
+      }
+    },
+    components: {
+      custom: {
+        implementation: "example.anything",
+        implementation_version: "1.0.0",
+        contract: "example.anything/v1",
+        config: {}
+      }
+    },
+    nodes: [
+      {
+        id: "left",
+        component: "custom",
+        operation: "source",
+        inputs: {
+          value: { $ref: "flow.inputs.value" }
+        }
+      },
+      {
+        id: "right",
+        component: "custom",
+        operation: "source",
+        inputs: {
+          value: { $ref: "flow.inputs.value" }
+        }
+      }
+    ],
+    execution: {
+      max_parallel_nodes: 2,
+      timeout_ms: 10000,
+      on_node_failure: "stop"
+    },
+    outputs: {
+      left: { $ref: "nodes.left.outputs.value" },
+      right: { $ref: "nodes.right.outputs.value" }
+    }
+  };
+
+  // 完了は手動で解決する。直列実行なら2件目は開始されず、下の確認が失敗する。
+  const releases = new Map();
+  const invoker = new MockInvoker(
+    (request) =>
+      new Promise((resolve) => {
+        releases.set(request.node_id, () =>
+          resolve(terminal(request.operation_id, "succeeded", {
+            value: request.inputs.value
+          }))
+        );
+      })
+  );
+
+  const created = createFlowRun(flow, invoker, {
+    run_id: "run-parallel-start"
+  });
+  assert.equal(created.ok, true);
+
+  const started = created.value.start();
+
+  for (let tick = 0; tick < 100 && invoker.requests.length < 2; tick += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  try {
+    assert.deepEqual(
+      invoker.requests.map((request) => request.node_id).sort(),
+      ["left", "right"]
+    );
+  } finally {
+    for (const release of releases.values()) release();
+  }
+
+  const snapshot = await started;
+
+  assert.equal(snapshot.status, "succeeded");
+  assert.equal(snapshot.nodes.left.status, "succeeded");
+  assert.equal(snapshot.nodes.right.status, "succeeded");
+});

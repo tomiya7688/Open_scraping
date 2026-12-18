@@ -11,6 +11,21 @@ function keyForManifest(id: string, version: string): string {
   return `${id}@${version}`;
 }
 
+/**
+ * {
+ *   "責務": "コンポーネントを使うノードのIDを診断メッセージ用の注記にする",
+ *   "処理": "flow.nodes から component が一致するノードのIDを集め、無ければ空文字を返す",
+ *   "引数": "flow: フロー設定, localName: コンポーネントのローカル名",
+ *   "戻り値": "' (used by node: a, b)' 形式の文字列、または空文字"
+ * }
+ */
+function nodeNoteFor(flow: FlowConfig, localName: string): string {
+  const ids = (flow.nodes ?? [])
+    .filter((node) => node.component === localName)
+    .map((node) => node.id);
+  return ids.length > 0 ? ` (used by node: ${ids.join(", ")})` : "";
+}
+
 // Match implementation/version/capabilities and explicit binding dependencies.
 export function validateFlowBindings(
   flow: FlowConfig, manifests: readonly unknown[], diagnostics: ContractDiagnostic[]
@@ -49,11 +64,12 @@ export function validateFlowBindings(
     );
 
     if (!manifest) {
+      const nodeNote = nodeNoteFor(flow, localName);
       diagnostics.push({
         code: "MANIFEST_NOT_FOUND",
         path: `/components/${localName}`,
         message:
-          `No manifest for ${binding.implementation}@${binding.implementation_version}`
+          `No manifest for ${binding.implementation}@${binding.implementation_version}${nodeNote}`
       });
       continue;
     }
@@ -80,7 +96,8 @@ export function validateFlowBindings(
           code: "MISSING_CAPABILITY",
           path: `/components/${localName}/requires`,
           message:
-            `${binding.contract} does not declare required capability "${capability}"`
+            `${binding.contract} does not declare required capability "${capability}"` +
+            nodeNoteFor(flow, localName)
         });
       }
     }

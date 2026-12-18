@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   validateDataRef,
   validateFlowConfig,
+  validateFlowStructure,
   validateOperationMessage
 } from "../dist/index.js";
 
@@ -464,4 +465,98 @@ test("common cancel and termination_unknown messages are schema-valid", () => {
     outputs: {}
   });
   assert.equal(result.ok, true);
+});
+
+test("a flow with no component manifests passes structure and reports missing parts without throwing", async () => {
+  const flow = await example("local-processing.json");
+
+  const structure = validateFlowStructure(flow);
+  assert.equal(structure.ok, true, JSON.stringify(structure.diagnostics));
+
+  const result = validateFlowConfig(flow, []);
+  assert.equal(result.ok, false);
+  assert.ok(codes(result).has("MANIFEST_NOT_FOUND"));
+  const missing = result.diagnostics.find(
+    (diagnostic) => diagnostic.code === "MANIFEST_NOT_FOUND"
+  );
+  assert.ok(missing.message.includes("example.local-uppercase"));
+});
+
+test("a missing part explains the node id and the requested capability", () => {
+  const flow = {
+    schema_version: "0.3",
+    kind: "flow",
+    id: "missing-parts-explanation",
+    inputs: {
+      query: {
+        type: "scraping.search-query/v1",
+        value: {
+          terms: ["Tシャツ"],
+          data_type: "image"
+        }
+      }
+    },
+    components: {
+      search: {
+        implementation: "example.site-search",
+        implementation_version: "0.0.0-example",
+        contract: "search.provider/v1",
+        requires: ["pagination"],
+        config: {}
+      }
+    },
+    nodes: [
+      {
+        id: "find-candidates",
+        component: "search",
+        operation: "search",
+        inputs: {
+          query: {
+            $ref: "flow.inputs.query"
+          }
+        }
+      }
+    ],
+    execution: {
+      max_parallel_nodes: 1,
+      timeout_ms: 1000,
+      on_node_failure: "stop"
+    },
+    outputs: {
+      candidates: {
+        $ref: "nodes.find-candidates.outputs.candidates"
+      }
+    }
+  };
+
+  const result = validateFlowConfig(flow, []);
+  assert.equal(result.ok, false);
+  assert.ok(
+    result.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "MANIFEST_NOT_FOUND" &&
+        diagnostic.message.includes("find-candidates")
+    ),
+    JSON.stringify(result.diagnostics)
+  );
+});
+
+test("a missing capability diagnostic names the node id and the capability", async () => {
+  const flow = await example("site-search.json");
+  flow.components.search.requires = ["pagination"];
+
+  const result = validateFlowConfig(flow, manifests);
+  const nodeIds = flow.nodes
+    .filter((node) => node.component === "search")
+    .map((node) => node.id);
+  assert.ok(nodeIds.length > 0);
+  assert.ok(
+    result.diagnostics.some(
+      (diagnostic) =>
+        diagnostic.code === "MISSING_CAPABILITY" &&
+        diagnostic.message.includes("pagination") &&
+        nodeIds.every((id) => diagnostic.message.includes(id))
+    ),
+    JSON.stringify(result.diagnostics)
+  );
 });
