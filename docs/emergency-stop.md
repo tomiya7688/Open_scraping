@@ -95,3 +95,9 @@ XDG Desktop PortalのGlobalShortcutsは、フォーカス外でもショート�
 - 物理入力とアプリ由来の合成入力の識別を、対応OSごとに試験する。
 
 応答時間の数値目標はOS別プロトタイプで測定してから固定し、測っていない遅延保証を先に記載しない。
+
+## 実装状態（2026-12-18時点）
+
+- 実装済み（コアの状態管理）: `packages/core/src/emergency-stop.ts`。`armed`／`stopping`／`stopped` の3状態、冪等な停止、停止後の新規投入拒否、利用者確認を伴う復旧、停止ハンドラの例外隔離、記録の取得。OS監視や強制終了は含まない。
+- 未実装: OSレベルのEsc・マウス監視、monitor_lost の検知、プロセス強制終了、ブラウザへの中断配送、起動ゲート（esc_supported 等）。
+- 設計の状態（unavailable／arming／armed／tripped／draining／stopped）は、実装では3状態に簡略化している。差分は [Issue #42](https://github.com/tomiya7688/Open_scraping/issues/42) で扱う。

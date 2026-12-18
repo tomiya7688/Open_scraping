@@ -41,11 +41,56 @@ type SchemaValidator = {
   }[] | null;
 };
 
+// {
+//   "責務": "値を再帰的に走査し、自前プロパティとして存在する危険キー（__proto__）の位置を集める",
+//   "処理": "明示的スタックで配列・オブジェクトを辿り（深い入力でもスタックを溢れさせない）、キー __proto__ を UNSAFE_KEY 診断にする。循環参照は訪問済み集合で打ち切る。constructor / prototype は正当な設定名になりうるため拒否しない",
+//   "引数": "value: 検査対象, path: 起点のJSONポインタ, diagnostics: 診断の追記先",
+//   "戻り値": "なし（diagnostics へ追記する）"
+// }
+function collectUnsafeKeys(
+  value: unknown,
+  path: string,
+  diagnostics: ContractDiagnostic[]
+): void {
+  // 深い入力でも呼び出しスタックを使わないよう、明示的なスタックで走査する
+  const seen = new WeakSet<object>();
+  const stack: { node: unknown; path: string }[] = [{ node: value, path }];
+
+  while (stack.length > 0) {
+    const { node, path: current } = stack.pop()!;
+    if (typeof node !== "object" || node === null || seen.has(node)) continue;
+    seen.add(node);
+
+    for (const key of Object.getOwnPropertyNames(node)) {
+      const childPath = `${current === "/" ? "" : current}/${key}`;
+      if (key === "__proto__") {
+        diagnostics.push({
+          code: "UNSAFE_KEY",
+          path: childPath,
+          message: "key __proto__ is not allowed because it can pollute prototypes"
+        });
+        continue;
+      }
+      stack.push({ node: (node as Record<string, unknown>)[key], path: childPath });
+    }
+  }
+}
+
+// {
+//   "責務": "スキーマ検証の共通処理。危険キーを先に拒否してからスキーマで検証する",
+//   "処理": "collectUnsafeKeys で UNSAFE_KEY があれば失敗を返し、なければ validator を実行する",
+//   "引数": "validator: コンパイル済み検証関数, value: 検査対象, code: スキーマ違反の診断コード",
+//   "戻り値": "ValidationResult<T>"
+// }
 function validateBySchema<T>(
   validator: SchemaValidator,
   value: unknown,
   code = "SCHEMA_INVALID"
 ): ValidationResult<T> {
+  const unsafe: ContractDiagnostic[] = [];
+  collectUnsafeKeys(value, "/", unsafe);
+  if (unsafe.length > 0) return { ok: false, diagnostics: unsafe };
+
   if (validator(value)) {
     return {
       ok: true,
