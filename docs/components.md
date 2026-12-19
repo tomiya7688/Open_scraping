@@ -148,9 +148,15 @@
 - 純粋関数が `ok:false` を返した時は、status `failed`（error.code = reason）にします。
 - 成功時は manifest の出力キーに包んで `succeeded` にします。
 
+この時点で解消した事項は次のとおりです。
+- numeric-normalizer は ok:false を failed（ambiguous・not_string）に統一しました。欠損（missing）は succeeded のままです。
+- near-duplicate-filter、search-planner、quality-filter は、戻り値の `ok` を外し outputs へ包むように揃えました。
+- handoff-detector に操作 `message_key`（handoffMessageKey）を追加しました。
+- wrapper-repair の find_best_match と detect_breakage は、入力 `minScore`（任意、既定 3）を受け取ります。
+- フロー定義からの呼び出しを `packages/host/src/flow-runner.ts` の `runFlow` に追加しました。manifest の登録、束縛解決、invoker の作成、FlowRun の開始をまとめ、失敗は例外でなく値（stage と reason）で返します。
+
 残っている事項は次のとおりです。
-- numeric-normalizer は仕様で ok:false を succeeded と定めています。判断が必要です。
-- near-duplicate-filter、search-planner、quality-filter は、戻り値の `ok` が outputs に混じります。包む形へ揃える必要があります。
-- handoff-detector の handoffMessageKey は manifest の操作になく、未配線です。
-- wrapper-repair の minScore は契約の入力にないため、既定値 3 に固定されています。
-- 実際の処理の組み立て（フロー定義からの呼び出し）は未実施です。
+- 実行時の入力注入はありません（flow 内の静的 inputs のみ）。
+- markRunUsage / releaseRun は本番から未呼び出しです。
+- FlowRun の restore は未実装です。
+- 25部品すべてをホストの実行経路で呼ぶ検査を `components/_shared/test/host-invoke.test.mjs` に追加しました（25件成功）。
