@@ -124,3 +124,18 @@
 | dataset-layout | #26 | 名前・版から保存ファイルの計画（data.jsonl・sources.json・version.json・snapshot.json） | ファイルへの書込 |
 | site-search-config | #18 | 追加サイト設定の検証、検索URLの生成（{q} は encodeURIComponent） | 検索の実行 |
 | table-normalizer | #50 | 表の layout / data 分類、ヘッダ補完、{raw, value} の保持 | HTML 表の解析 |
+
+## 11. 内製部品の追加実装（2026-12-19 第3回）
+
+次の内製部品を、manifest・README・試験を備えた純粋関数として `components/` 配下に追加しました。いずれも通信・ファイル書込を行いません。worker.mjs による実行環境への配線は未実施です。
+
+| 部品 | Issue | 実装内容 | 未実装 |
+| --- | --- | --- | --- |
+| extraction-metrics | #54 | フィールド単位の precision・recall・F1（マイクロ・マクロ平均） | 公開ベンチマークデータの取り込み |
+| quality-report | #84 | 網羅度・有効値率・来歴の整合（source・capturedAt）の集計 | 端から端の実行と配線 |
+| acquisition-router | #69 | 要求 capability を満たす経路の選択、失敗経路の除外、失敗理由の統一（code・retryable） | 実際の取得との接続 |
+| media-manifest | #65 | HLS（マスター・メディア）と DASH の Representation の解析。暗号化は対象外として拒否 | 実際の取得と再生 |
+| main-content-scorer | #49 | リンク密度・テキスト長・ボイラープレートタグによる段落の本文判定 | HTML 解析、neural fallback |
+| wrapper-repair | #53 | 複数 fingerprint による照合と破損検出。自動修復は行わず候補提示のみ | tree edit による自動修復 |
+| handoff-detector | #63 | CAPTCHA・WebAuthn・ログイン・MFA の検知と利用者への依頼種別。回避は行わない | 実際の画面操作 |
+| query-interpreter | #31 | 規則ベースの条件分解（除外・件数・情報源）、同義語展開、手動・自動の選択 | LLM による解釈 |
