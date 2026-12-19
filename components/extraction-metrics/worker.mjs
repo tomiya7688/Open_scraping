@@ -13,5 +13,9 @@ import { scoreFields } from "./extraction-metrics.mjs";
 */
 serveComponent({
   // 入力: inputs.cases（[{ id, expected, actual }]）。出力: { result: scoreFields の戻り値 }
-  score: (inputs) => ({ result: scoreFields(inputs.cases) })
+  score: (inputs) => {
+    const result = scoreFields(inputs.cases);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  }
 });

@@ -38,5 +38,9 @@ serveComponent({
     "戻り値": "{ result: { broken: false } } または { result: { broken: true, reason: 'selector_drift' } }"
   }
   */
-  detect_breakage: (inputs) => ({ result: detectBreakage(inputs.tree, inputs.fingerprint) }),
+  detect_breakage: (inputs) => {
+    const result = detectBreakage(inputs.tree, inputs.fingerprint);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  },
 });

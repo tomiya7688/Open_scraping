@@ -17,5 +17,9 @@ serveComponent({
     "副作用": "なし"
   }
   */
-  detect: (inputs) => ({ result: detectHandoff(inputs.page) }),
+  detect: (inputs) => {
+    const result = detectHandoff(inputs.page);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  },
 });

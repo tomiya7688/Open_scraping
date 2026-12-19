@@ -15,5 +15,9 @@ import { interpretQuery } from "./query-interpreter.mjs";
 */
 serveComponent({
   // 依頼文 text を解釈し、結果を condition として返す
-  interpret: (inputs) => ({ condition: interpretQuery(inputs.text) })
+  interpret: (inputs) => {
+    const condition = interpretQuery(inputs.text);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return condition.ok === false ? condition : { condition };
+  }
 });

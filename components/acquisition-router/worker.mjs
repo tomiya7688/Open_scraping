@@ -37,5 +37,9 @@ serveComponent({
     "戻り値": "{ result: { code, retryable } }"
   }
   */
-  normalize_failure: (inputs) => ({ result: normalizeFailure(inputs.raw) }),
+  normalize_failure: (inputs) => {
+    const result = normalizeFailure(inputs.raw);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  },
 });

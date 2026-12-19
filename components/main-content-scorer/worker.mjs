@@ -16,5 +16,9 @@ import { scoreBlocks } from "./main-content-scorer.mjs";
 
 serveComponent({
   // score: 簡略化ブロック列を本文とノイズに分け、outputs の result として返す
-  score: (inputs) => ({ result: scoreBlocks(inputs.blocks, inputs.options) })
+  score: (inputs) => {
+    const result = scoreBlocks(inputs.blocks, inputs.options);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  }
 });

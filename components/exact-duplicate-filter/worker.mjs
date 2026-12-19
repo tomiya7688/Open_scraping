@@ -21,5 +21,9 @@ function toByteItems(items) {
 // operation "detect" を exact-duplicate.mjs の detectExactDuplicates に接続する
 serveComponent({
   // 入力: inputs.items。出力: { result } の形で返す
-  detect: (inputs) => ({ result: detectExactDuplicates(toByteItems(inputs.items)) })
+  detect: (inputs) => {
+    const result = detectExactDuplicates(toByteItems(inputs.items));
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  }
 });

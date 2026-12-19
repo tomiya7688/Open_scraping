@@ -25,7 +25,11 @@ serveComponent({
     "戻り値": "{ result: { kind, reason } }"
   }
   */
-  classify: (inputs) => ({ result: classifyTable(inputs.rows) }),
+  classify: (inputs) => {
+    const result = classifyTable(inputs.rows);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  },
 
   /*
   {

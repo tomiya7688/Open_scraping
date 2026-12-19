@@ -15,5 +15,9 @@ import { buildQualityReport } from "./quality-report.mjs";
 */
 serveComponent({
   // 入力 { items, requiredFields } を集計し、結果を result として返す
-  build: (inputs) => ({ result: buildQualityReport(inputs) })
+  build: (inputs) => {
+    const result = buildQualityReport(inputs);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  }
 });

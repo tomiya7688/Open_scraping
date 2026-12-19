@@ -15,5 +15,9 @@ import { normalizeSiteConfigs } from "./site-search-config.mjs";
 */
 serveComponent({
   // 設定配列 entries を検証・正規化し、結果を result として返す
-  normalize: (inputs) => ({ result: normalizeSiteConfigs(inputs.entries) })
+  normalize: (inputs) => {
+    const result = normalizeSiteConfigs(inputs.entries);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  }
 });

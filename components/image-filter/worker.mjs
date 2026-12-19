@@ -13,5 +13,9 @@ import { filterImages } from "./image-filter.mjs";
 */
 serveComponent({
   // 入力: inputs.items（画像メタデータ配列）、inputs.options（省略可）。出力: { result: { kept, rejected } }
-  filter: (inputs) => ({ result: filterImages(inputs.items, inputs.options) })
+  filter: (inputs) => {
+    const result = filterImages(inputs.items, inputs.options);
+    // 失敗（ok:false）はそのまま返し、shim が failed にする
+    return result.ok === false ? result : { result };
+  }
 });
