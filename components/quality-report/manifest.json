@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.quality-report",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.quality-report/v1",
+      "capabilities": [
+        "quality_report_aggregation"
+      ],
+      "operations": [
+        {
+          "name": "build",
+          "inputs": {
+            "items": {
+              "type": "open-scraping.quality-items/v1",
+              "required": true
+            },
+            "requiredFields": {
+              "type": "open-scraping.field-name-list/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.quality-report/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}
