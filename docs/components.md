@@ -139,3 +139,18 @@
 | wrapper-repair | #53 | 複数 fingerprint による照合と破損検出。自動修復は行わず候補提示のみ | tree edit による自動修復 |
 | handoff-detector | #63 | CAPTCHA・WebAuthn・ログイン・MFA の検知と利用者への依頼種別。回避は行わない | 実際の画面操作 |
 | query-interpreter | #31 | 規則ベースの条件分解（除外・件数・情報源）、同義語展開、手動・自動の選択 | LLM による解釈 |
+
+## 12. 実行環境への配線（2026-12-19時点）
+
+内製部品は、`components/_shared/worker-shim.mjs` を介して stdio JSON-RPC（Content-Length フレーム）の worker として起動できます。各部品は manifest.json（契約検証済み）と worker.mjs を持ち、`npm run test:components`（`npm test` に含む）で全 operation の応答を確かめます。
+
+失敗の扱いは次のとおりです。
+- 純粋関数が `ok:false` を返した時は、status `failed`（error.code = reason）にします。
+- 成功時は manifest の出力キーに包んで `succeeded` にします。
+
+残っている事項は次のとおりです。
+- numeric-normalizer は仕様で ok:false を succeeded と定めています。判断が必要です。
+- near-duplicate-filter、search-planner、quality-filter は、戻り値の `ok` が outputs に混じります。包む形へ揃える必要があります。
+- handoff-detector の handoffMessageKey は manifest の操作になく、未配線です。
+- wrapper-repair の minScore は契約の入力にないため、既定値 3 に固定されています。
+- 実際の処理の組み立て（フロー定義からの呼び出し）は未実施です。

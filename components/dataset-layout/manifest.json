@@ -17,14 +17,38 @@
         {
           "name": "plan",
           "inputs": {
-            "dataset": {
-              "type": "open-scraping.dataset-spec/v1",
+            "name": {
+              "type": "open-scraping.dataset-name/v1",
               "required": true
+            },
+            "version": {
+              "type": "open-scraping.dataset-version/v1",
+              "required": true
+            },
+            "records": {
+              "type": "open-scraping.dataset-records/v1",
+              "required": true
+            },
+            "sourceUrls": {
+              "type": "open-scraping.dataset-source-urls/v1",
+              "required": false
+            },
+            "snapshotAt": {
+              "type": "open-scraping.dataset-snapshot-at/v1",
+              "required": false
             }
           },
           "outputs": {
-            "plan": {
-              "type": "open-scraping.dataset-layout-plan/v1",
+            "name": {
+              "type": "open-scraping.dataset-name/v1",
+              "required": true
+            },
+            "version": {
+              "type": "open-scraping.dataset-version/v1",
+              "required": true
+            },
+            "files": {
+              "type": "open-scraping.dataset-layout-files/v1",
               "required": true
             }
           }

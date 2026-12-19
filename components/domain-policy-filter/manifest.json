@@ -27,8 +27,12 @@
             }
           },
           "outputs": {
-            "result": {
-              "type": "open-scraping.domain-policy-result/v1",
+            "kept": {
+              "type": "open-scraping.url-candidates/v1",
+              "required": true
+            },
+            "rejected": {
+              "type": "open-scraping.domain-policy-rejections/v1",
               "required": true
             }
           }

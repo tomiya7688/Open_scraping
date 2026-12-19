@@ -70,5 +70,12 @@
   "cancellation": {
     "mode": "cooperative",
     "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
   }
 }

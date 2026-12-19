@@ -1,0 +1,82 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.search-planner",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.search-planner/v1",
+      "capabilities": [
+        "search_planning"
+      ],
+      "operations": [
+        {
+          "name": "allocate",
+          "inputs": {
+            "total": {
+              "type": "open-scraping.search-total/v1",
+              "required": true
+            },
+            "sources": {
+              "type": "open-scraping.search-sources/v1",
+              "required": true
+            },
+            "weights": {
+              "type": "open-scraping.search-weights/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "allocations": {
+              "type": "open-scraping.search-allocations/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "make_profile",
+          "inputs": {
+            "name": {
+              "type": "open-scraping.search-profile-name/v1",
+              "required": true
+            },
+            "sources": {
+              "type": "open-scraping.search-sources/v1",
+              "required": true
+            },
+            "perSourceLimit": {
+              "type": "open-scraping.search-per-source-limit/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "profile": {
+              "type": "open-scraping.search-profile/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

@@ -18,20 +18,34 @@
           "name": "next_allowed_at",
           "inputs": {
             "host": {
-              "type": "string",
-              "required": true
+              "type": "open-scraping.download-pacing-host/v1",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1
+              }
             },
             "lastRequestAt": {
-              "type": "number",
-              "required": false
+              "type": "open-scraping.epoch-ms/v1",
+              "required": false,
+              "schema": {
+                "type": "number"
+              }
             },
             "minIntervalMs": {
-              "type": "number",
-              "required": true
+              "type": "open-scraping.min-interval-ms/v1",
+              "required": true,
+              "schema": {
+                "type": "number",
+                "minimum": 0
+              }
             },
             "nowMs": {
-              "type": "number",
-              "required": true
+              "type": "open-scraping.epoch-ms/v1",
+              "required": true,
+              "schema": {
+                "type": "number"
+              }
             }
           },
           "outputs": {

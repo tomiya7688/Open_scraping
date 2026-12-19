@@ -38,7 +38,7 @@
               "required": true
             },
             "headerRow": {
-              "type": "integer",
+              "type": "open-scraping.table-header-row/v1",
               "required": false
             }
           },

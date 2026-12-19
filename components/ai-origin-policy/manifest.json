@@ -27,8 +27,20 @@
             }
           },
           "outputs": {
-            "result": {
-              "type": "open-scraping.ai-origin-policy-result/v1",
+            "mode": {
+              "type": "open-scraping.ai-origin-policy-mode/v1",
+              "required": true
+            },
+            "kept": {
+              "type": "open-scraping.ai-origin-policy-items/v1",
+              "required": true
+            },
+            "excluded": {
+              "type": "open-scraping.ai-origin-policy-items/v1",
+              "required": true
+            },
+            "review": {
+              "type": "open-scraping.ai-origin-policy-items/v1",
               "required": true
             }
           }
