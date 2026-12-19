@@ -25,6 +25,10 @@
             "fingerprint": {
               "type": "open-scraping.wrapper-fingerprint/v1",
               "required": true
+            },
+            "minScore": {
+              "type": "open-scraping.wrapper-min-score/v1",
+              "required": false
             }
           },
           "outputs": {
@@ -44,6 +48,10 @@
             "fingerprint": {
               "type": "open-scraping.wrapper-fingerprint/v1",
               "required": true
+            },
+            "minScore": {
+              "type": "open-scraping.wrapper-min-score/v1",
+              "required": false
             }
           },
           "outputs": {

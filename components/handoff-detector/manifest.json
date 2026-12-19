@@ -28,6 +28,21 @@
               "required": true
             }
           }
+        },
+        {
+          "name": "message_key",
+          "inputs": {
+            "reasons": {
+              "type": "open-scraping.handoff-reasons/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "message_key": {
+              "type": "open-scraping.handoff-message-key/v1",
+              "required": true
+            }
+          }
         }
       ]
     }
