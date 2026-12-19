@@ -183,3 +183,8 @@ unavailable -> arming -> armed -> tripped -> draining -> stopped
 - 実装済み（純粋な判定関数）: `packages/host/src/network-policy.ts`。URLの厳格な正規化（scheme・userinfo・非標準IPv4表現の拒否）、アドレスの公開／非公開判定（IPv4-mapped・NAT64の埋め込みIPv4を含む）、明示CIDR許可つきの候補絞り込み。不正CIDRは無視し、一覧で返す。
 - 未実装: DNS解決、接続先の固定（ピン留め）、接続後の実アドレス検証、TLS検証の強制、リダイレクトの再認可、ブラウザ経路の制御。これらは [Issue #82](https://github.com/tomiya7688/Open_scraping/issues/82) で扱う。
 - 上記の未実装がある間は、通信先検証を「完了」と表示しない。
+
+### 接続の固定・リダイレクトの判定（2026-12-19時点）
+
+- 実装済み: 解決→許可候補の選択→判定したアドレスへの固定接続→接続後の remoteAddress 検証（`packages/host/src/network-egress.ts`）。リダイレクトの各hop判定（`packages/host/src/redirect-policy.ts`）。上限・期限・ループ・未許可origin・資格情報の範囲（origin完全一致とpathPrefix）を検査する。
+- 未実装: TLS証明書検証の詳細、HTTP/2、プロキシ経由、IPv6のフォールバック順序、ブラウザ経路の制御。

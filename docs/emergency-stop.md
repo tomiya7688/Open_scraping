@@ -101,3 +101,8 @@ XDG Desktop PortalのGlobalShortcutsは、フォーカス外でもショート�
 - 実装済み（コアの状態管理）: `packages/core/src/emergency-stop.ts`。`armed`／`stopping`／`stopped` の3状態、冪等な停止、停止後の新規投入拒否、利用者確認を伴う復旧、停止ハンドラの例外隔離、記録の取得。OS監視や強制終了は含まない。
 - 未実装: OSレベルのEsc・マウス監視、monitor_lost の検知、プロセス強制終了、ブラウザへの中断配送、起動ゲート（esc_supported 等）。
 - 設計の状態（unavailable／arming／armed／tripped／draining／stopped）は、実装では3状態に簡略化している。差分は [Issue #42](https://github.com/tomiya7688/Open_scraping/issues/42) で扱う。
+
+### 監視の喪失検知（2026-12-19時点）
+
+- 実装済み: `EmergencyStopWatchdog`（`packages/core/src/emergency-stop-watchdog.ts`）。最後の heartbeat から timeoutMs 以上経過したら `monitor_lost` で停止する。生成時刻を最初の生存時刻とみなし、起動直後に heartbeat が無ければ停止する。一度 trip したら自動復旧しない。
+- 未実装: 外部タイマー（check() の呼び出し元）、OSレベルの監視そのもの。

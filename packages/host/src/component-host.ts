@@ -194,6 +194,14 @@ export class RunComponentInvoker implements FlowInvoker {
     return promise;
   }
 
+  /**
+   * {
+   *   "責務": "初回の要求をワーカーで実行する。マニフェスト未宣言のoperationは実行前に拒否する",
+   *   "処理": "バインディング確認、operation宣言確認(UNDECLARED_OPERATION)、期限確認、ワーカー起動と実行",
+   *   "引数": { "request": "operation要求", "scope": "取消・予算のスコープ" },
+   *   "戻り値": "operationの結果(未宣言なら failed)"
+   * }
+   */
   async #invokeFresh(
     request: OperationRequest,
     scope: OperationScope
@@ -208,6 +216,29 @@ export class RunComponentInvoker implements FlowInvoker {
         "COMPONENT_BINDING_NOT_FOUND",
         `Component binding "${request.component}" is not in the run snapshot`
       );
+    }
+
+    // マニフェストに宣言されていない operation はワーカー起動前に拒否する
+    const registration = this.#registry.get(
+      component.implementation,
+      component.version
+    );
+    if (registration) {
+      const contract = registration.manifest.contracts.find(
+        (candidate) => candidate.id === component.contract
+      );
+      const declared =
+        contract?.operations.some(
+          (operation) => operation.name === request.operation
+        ) ?? false;
+      if (!declared) {
+        return result(
+          request,
+          "failed",
+          "UNDECLARED_OPERATION",
+          `Operation "${request.operation}" is not declared by ${component.implementation}@${component.version}`
+        );
+      }
     }
 
     if (request.deadline_at !== undefined) {
