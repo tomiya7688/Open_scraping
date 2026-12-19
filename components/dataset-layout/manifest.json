@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.dataset-layout",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.dataset-layout/v1",
+      "capabilities": [
+        "dataset_layout_planning"
+      ],
+      "operations": [
+        {
+          "name": "plan",
+          "inputs": {
+            "dataset": {
+              "type": "open-scraping.dataset-spec/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "plan": {
+              "type": "open-scraping.dataset-layout-plan/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

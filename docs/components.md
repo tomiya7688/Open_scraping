@@ -109,3 +109,18 @@
 | data-url-decoder | #66 | data URL の検査と復号。サイズ上限と base64 の正規形検査 | 外部 URL の取得 |
 
 並列の判定に使う背圧ゲート（`BackpressureGate`）は `packages/core` に実装し、公開しています。待機の発動条件は #85 の未実装項目として残しています。
+
+## 10. 内製部品の追加実装（2026-12-19時点）
+
+次の内製部品を、manifest・README・試験を備えた純粋関数として `components/` 配下に追加しました。いずれも通信・ファイル書込を行いません。worker.mjs による実行環境への配線は未実施です。
+
+| 部品 | Issue | 実装内容 | 未実装 |
+| --- | --- | --- | --- |
+| domain-policy-filter | #24 | 許可・除外ドメインの判定（deny 優先、サブドメインは親に一致） | 初期リンクとの接続 |
+| output-writer | #27 | TXT・Markdown・CSV・JSONL の文字列生成。出典（source）の欠落を拒否 | ZIP 化とファイル書込 |
+| download-pacing | #25 | ホストごとの最小間隔の計算と、取得記録の追記 | 実際の中断・再開 |
+| image-filter | #36 | 最小サイズ・形式・最大バイト・pHash 近似重複、誤除外率の測定 | 画像のデコード |
+| ai-origin-policy | #88 | exclude / hold / keep の振り分けと来歴（provenance）の付与 | 既存判定器との配線 |
+| dataset-layout | #26 | 名前・版から保存ファイルの計画（data.jsonl・sources.json・version.json・snapshot.json） | ファイルへの書込 |
+| site-search-config | #18 | 追加サイト設定の検証、検索URLの生成（{q} は encodeURIComponent） | 検索の実行 |
+| table-normalizer | #50 | 表の layout / data 分類、ヘッダ補完、{raw, value} の保持 | HTML 表の解析 |

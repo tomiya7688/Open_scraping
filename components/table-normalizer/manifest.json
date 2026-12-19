@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.table-normalizer",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.table-normalizer/v1",
+      "capabilities": [
+        "table_classification",
+        "table_normalization"
+      ],
+      "operations": [
+        {
+          "name": "classify",
+          "inputs": {
+            "rows": {
+              "type": "open-scraping.string-table/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.table-classification/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "normalize",
+          "inputs": {
+            "rows": {
+              "type": "open-scraping.string-table/v1",
+              "required": true
+            },
+            "headerRow": {
+              "type": "integer",
+              "required": false
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.normalized-table/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}
