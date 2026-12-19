@@ -92,3 +92,20 @@
 標準版は「GUI＋コア＋ホスト＋初期部品セット＋プリセット」である。コア単体版やCLI構成も可能にする。
 
 1.0.0の三種類、1.1.0の動画対応は標準構成としての製品能力であり、コアに画像用・動画用の実装が増えることを意味しない。
+
+## 9. 内製部品の実装状態（2026-12-19時点）
+
+次の内製部品は、component.json 相当の manifest、README、試験を備えた純粋関数として `components/` 配下に実装済みです。実行環境（worker.mjs の配線）と配布パッケージへの組み込みは未実施です。
+
+| 部品 | Issue | 実装内容 | 未実装 |
+| --- | --- | --- | --- |
+| exact-duplicate-filter | #35 | SHA-256 の完全一致判定。先勝ちで残し、重複は `of` で参照 | worker.mjs の配線 |
+| near-duplicate-filter | #35 | NFKC 正規化、日本語3-gram の Jaccard 類似度 | 大量データ向けの索引 |
+| search-planner | #32 | 重み付きの均等配分と端数の決定的な配分 | 検索エンジンとの接続 |
+| selection-combiner | #33 | 判定の all / any による結合（kept / rejected / review） | 部品間の配線 |
+| quality-filter | #34 | 文字数（コードポイント）、読めない文字の割合による判定 | 言語判定 |
+| numeric-normalizer | #30 | 単位を保持した数値の抽出。位取り語つきの単位は曖昧扱い | 換算 |
+| jsonld-extractor | #47 | `application/ld+json` の抽出と @graph の展開 | HTML 解析器による厳密な抽出、Microdata、RDFa |
+| data-url-decoder | #66 | data URL の検査と復号。サイズ上限と base64 の正規形検査 | 外部 URL の取得 |
+
+並列の判定に使う背圧ゲート（`BackpressureGate`）は `packages/core` に実装し、公開しています。待機の発動条件は #85 の未実装項目として残しています。
