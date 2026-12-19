@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.image-filter",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.image-filter/v1",
+      "capabilities": [
+        "image_metadata_filter"
+      ],
+      "operations": [
+        {
+          "name": "filter",
+          "inputs": {
+            "items": {
+              "type": "open-scraping.image-metadata-items/v1",
+              "required": true
+            },
+            "options": {
+              "type": "open-scraping.image-filter-options/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.image-filter-result/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

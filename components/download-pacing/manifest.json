@@ -1,0 +1,82 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.download-pacing",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.download-pacing/v1",
+      "capabilities": [
+        "download_pacing"
+      ],
+      "operations": [
+        {
+          "name": "next_allowed_at",
+          "inputs": {
+            "host": {
+              "type": "string",
+              "required": true
+            },
+            "lastRequestAt": {
+              "type": "number",
+              "required": false
+            },
+            "minIntervalMs": {
+              "type": "number",
+              "required": true
+            },
+            "nowMs": {
+              "type": "number",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.download-pacing-result/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "record_request",
+          "inputs": {
+            "log": {
+              "type": "open-scraping.request-log/v1",
+              "required": true
+            },
+            "entry": {
+              "type": "open-scraping.request-entry/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.request-log-result/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

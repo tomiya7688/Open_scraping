@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.ai-origin-policy",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.ai-origin-policy/v1",
+      "capabilities": [
+        "ai_origin_policy"
+      ],
+      "operations": [
+        {
+          "name": "apply",
+          "inputs": {
+            "items": {
+              "type": "open-scraping.text-origin-assessment-items/v1",
+              "required": true
+            },
+            "mode": {
+              "type": "open-scraping.ai-origin-policy-mode/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.ai-origin-policy-result/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}
