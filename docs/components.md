@@ -275,3 +275,14 @@
 残っている事項は次のとおりです。
 - 実際の接続で、このオプションを使い、接続後の証明書を照合する処理は未実装です。
 - Issue #82 は Refs のみで、閉じていません。
+
+## 20. 第8回の実装（実接続での証明書照合）
+
+第8回では、判定済みの IP へ実際に TLS 接続し、接続後の証明書をホスト名と照合する `connectVerifiedTls` を追加しました（Issue #82）。DNS 解決は行いません。
+
+| 対象 | Issue | 内容 | 制限 |
+|---|---|---|---|
+| connectVerifiedTls（host） | #82 | buildTlsConnectOptions の結果で接続し、secureConnect 後に verifyPeerIdentity で照合する。不一致・接続エラー・タイムアウトは ok:false を返し、socket を破棄する | 接続先別の期限付き許可・リダイレクトごとの再検証は含まない（別途 redirect-policy で扱う） |
+
+残っている事項は次のとおりです。
+- Issue #82 の残りは、接続先別の期限付き許可と、TLS の詳細な設定（証明書の失効確認など）です。Issue は Refs のみで、閉じていません。
