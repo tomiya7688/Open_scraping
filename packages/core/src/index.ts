@@ -7,3 +7,4 @@ export * from "./backpressure-gate.js";
 export * from "./waiting-queue.js";
 export * from "./execution-journal.js";
 export * from "./stage-capacity.js";
+export * from "./stage-memory.js";
