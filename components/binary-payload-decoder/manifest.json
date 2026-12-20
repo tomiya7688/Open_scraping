@@ -1,0 +1,67 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.binary-payload-decoder",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.binary-payload-decoder/v1",
+      "capabilities": [
+        "protobuf_wire_decoding",
+        "cbor_decoding"
+      ],
+      "operations": [
+        {
+          "name": "decode_protobuf",
+          "inputs": {
+            "bytes_base64": {
+              "type": "open-scraping.base64-bytes/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.protobuf-fields/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "decode_cbor",
+          "inputs": {
+            "bytes_base64": {
+              "type": "open-scraping.base64-bytes/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.cbor-item/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

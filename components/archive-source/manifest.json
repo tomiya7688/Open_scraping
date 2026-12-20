@@ -1,0 +1,75 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.archive-source",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.archive-source/v1",
+      "capabilities": [
+        "archive_url_build",
+        "archive_snapshot_selection"
+      ],
+      "operations": [
+        {
+          "name": "build_url",
+          "inputs": {
+            "original_url": {
+              "type": "open-scraping.url/v1",
+              "required": true
+            },
+            "timestamp": {
+              "type": "open-scraping.archive-timestamp/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.archive-url/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "select_snapshot",
+          "inputs": {
+            "snapshots": {
+              "type": "open-scraping.archive-snapshots/v1",
+              "required": true
+            },
+            "target_timestamp": {
+              "type": "open-scraping.archive-timestamp/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.archive-snapshot/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

@@ -18,6 +18,10 @@ const componentsDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..
 // 部品ごとのサンプル入力。キーは部品ディレクトリ名、値は最初の operation の inputs。
 // 正しい入力で succeeded になることを期待する。
 const SAMPLES = {
+  "archive-source": {
+    original_url: "https://example.com/a",
+    timestamp: "20200101"
+  },
   "acquisition-router": {
     routes: [
       { id: "api", cost: 1, capabilities: ["http"] },
@@ -42,6 +46,9 @@ const SAMPLES = {
       language: "ja"
     },
     policy: { unknown_action: "review", source_disclosure_action: "review" }
+  },
+  "binary-payload-decoder": {
+    bytes_base64: "CJYB"
   },
   "data-url-decoder": {
     input: "data:text/plain;base64,aGVsbG8=",
@@ -70,6 +77,9 @@ const SAMPLES = {
       { id: "b", bytes: "aGVsbG8=" }
     ]
   },
+  "extraction-benchmark-metrics": {
+    cases: [{ case_id: "c1", precision: 1, recall: 0.5, f1: 0.6666666666666666 }]
+  },
   "extraction-metrics": {
     cases: [{ id: "c1", expected: { title: "A" }, actual: { title: "A" } }]
   },
@@ -83,6 +93,21 @@ const SAMPLES = {
       hasCaptchaWidget: false,
       webauthnRequested: false
     }
+  },
+  "hydration-state-extractor": {
+    html: '<html><script id="__NEXT_DATA__" type="application/json">{"props":{}}</script></html>'
+  },
+  "image-candidate-classifier": {
+    candidates: [
+      {
+        url: "https://e.com/a.png",
+        width: 800,
+        height: 600,
+        mime: "image/png",
+        source_kind: "img",
+        is_derivative: false
+      }
+    ]
   },
   "image-filter": {
     items: [{ id: "a", width: 800, height: 600, format: "jpeg", bytes: 50000 }],
@@ -113,6 +138,9 @@ const SAMPLES = {
     ],
     threshold: 0.5,
     shingleSize: 3
+  },
+  "network-environment-config": {
+    config: { proxy: { url: "http://proxy.example:8080" } }
   },
   "numeric-normalizer": {
     raw: "1,234.5",
@@ -156,12 +184,19 @@ const SAMPLES = {
   "site-search-config": {
     entries: [{ id: "example", baseUrl: "https://example.com", searchPath: "search?q={q}" }]
   },
+  "sse-parser": {
+    text: "event: message\ndata: hello\n\n"
+  },
   "table-normalizer": {
     rows: [
       ["name", "price"],
       ["apple", "100"],
       ["pear", "200"]
     ]
+  },
+  "warc-reader": {
+    data_base64:
+      "V0FSQy8xLjANCldBUkMtVHlwZTogcmVzcG9uc2UNCldBUkMtVGFyZ2V0LVVSSTogaHR0cHM6Ly9leGFtcGxlLmNvbS9hDQpXQVJDLURhdGU6IDIwMjYtMDEtMDFUMDA6MDA6MDFaDQpXQVJDLVJlY29yZC1JRDogPHVybjp1dWlkOjIyMjIyMjIyLTIyMjItMjIyMi0yMjIyLTIyMjIyMjIyMjIyMj4NCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbg0KQ29udGVudC1MZW5ndGg6IDUNCg0KaGVsbG8NCg0K"
   },
   "wrapper-repair": {
     tree: {
