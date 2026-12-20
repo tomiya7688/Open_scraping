@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.video-chunk-planner",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.video-chunk-planner/v1",
+      "capabilities": [
+        "video_chunk_planning"
+      ],
+      "operations": [
+        {
+          "name": "plan_chunks",
+          "inputs": {
+            "segments": {
+              "type": "open-scraping.video-chunk-segments/v1",
+              "required": true
+            },
+            "completed_indexes": {
+              "type": "open-scraping.video-chunk-completed-indexes/v1",
+              "required": false
+            },
+            "chunk_size_ms": {
+              "type": "open-scraping.video-chunk-size-ms/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "chunks": {
+              "type": "open-scraping.video-chunk-plan/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}
