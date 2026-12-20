@@ -6,3 +6,6 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# サブエージェントの配分の台帳(端末ごとの状態)
+.claude/state/
