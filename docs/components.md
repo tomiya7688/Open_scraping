@@ -250,3 +250,15 @@
 | selected（record-items/v1）と judge の items（quality-items/v1） | `records_to_quality_items` が id を保ち、`text`（無ければ `name`）を text にする |
 
 接続順は detect、extract_kept_ids、bytes_to_records、project_records、records_to_quality_items、judge です。例は `docs/examples/product-compare-flow.json`、試験は `packages/host/test/product-compare-flow.test.mjs` です。純粋関数のみで、ネットワークとファイル書込みは行いません。
+
+## 18. 第6回の実装（ジャーナルのファイル入出力）
+
+第6回では、実行ジャーナルをファイルへ保存・復元する仕組みを host 側に追加しました（Issue #10）。core には入出力を入れません。
+
+| 対象 | Issue | 内容 | 制限 |
+|---|---|---|---|
+| appendJournalEvent / loadJournalFile（host） | #10 | JSON Lines を1行ずつ追記し、読み込んで parseJournal に渡す。ファイルが無ければ空として扱う。切れた最終行は truncated、途中の破損は拒否 | 世代管理・ロック・fsync の保証は未実装 |
+
+残っている事項は次のとおりです。
+- ジャーナルの世代管理と、書込み中の同時実行の扱いは未実装です。
+- Issue #10 は Refs のみで、閉じていません。
