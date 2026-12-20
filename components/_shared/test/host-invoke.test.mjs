@@ -210,6 +210,10 @@ const SAMPLES = {
       text: ""
     }
   },
+  "render-capture-decoder": {
+    data_base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAAAAAAAA",
+    mime: "image/png"
+  },
   "search-planner": {
     total: 10,
     sources: ["site-a", "site-b"],

@@ -121,6 +121,22 @@ export class ExecutionJournal {
 
   /*
   {
+    "責務": "検証済みイベント列からジャーナルを復元する",
+    "処理": "順序を検証し、正しければ内部列へそのまま取り込む(時刻・連番は保存値を保つ)",
+    "引数": "events=イベント列 / now=時刻関数",
+    "戻り値": "成功時はジャーナル、不正なら拒否の値"
+  }
+  */
+  static fromEvents(events: readonly JournalEvent[], now: () => number = Date.now): JournalResult<ExecutionJournal> {
+    const rebuilt = rebuildJournalState(events);
+    if (!rebuilt.ok) return rebuilt;
+    const journal = new ExecutionJournal(now);
+    journal.#events.push(...events);
+    return { ok: true, value: journal };
+  }
+
+  /*
+  {
     "責務": "記録済みイベントのコピーを返す",
     "戻り値": "イベント配列(読み取り専用)"
   }
@@ -179,4 +195,71 @@ export function planResume(events: readonly JournalEvent[], nodeIds: readonly st
   }
   const { completed } = rebuilt.value;
   return { ok: true, value: { restored: completed, pending: nodeIds.filter((id) => !completed.has(id)) } };
+}
+
+/*
+{
+  "責務": "JSON Lines 復元の結果",
+  "フィールド": "events=復元したイベント / truncated=途中で切れた最後の行を捨てたか"
+}
+*/
+export type JournalParseResult =
+  | { ok: true; events: JournalEvent[]; truncated: boolean }
+  | { ok: false; reason: "corrupt_line"; line: number };
+
+/*
+{
+  "責務": "イベント列を JSON Lines 文字列へ直列化する純粋関数",
+  "処理": "1イベントを1行のJSONにし、各行を改行で終える(ファイル I/O は呼出し側)",
+  "引数": "events=イベント列",
+  "戻り値": "JSON Lines 文字列(空列なら空文字)"
+}
+*/
+export function serializeJournal(events: readonly JournalEvent[]): string {
+  return events.map((e) => `${JSON.stringify(e)}\n`).join("");
+}
+
+/*
+{
+  "責務": "1行がイベントの形か判定する",
+  "引数": "v=パース済みの値",
+  "戻り値": "イベントなら true"
+}
+*/
+function isJournalEvent(v: unknown): v is JournalEvent {
+  if (typeof v !== "object" || v === null) return false;
+  const o = v as Record<string, unknown>;
+  return Number.isInteger(o.seq) && typeof o.node_id === "string" && typeof o.at === "number"
+    && (o.kind === "started" || o.kind === "completed" || o.kind === "failed");
+}
+
+/*
+{
+  "責務": "JSON Lines 文字列からイベント列を復元する純粋関数",
+  "処理": "改行で終わらない最後の行が壊れていれば書込み途中の停止として捨てる。途中の行の破損は拒否する",
+  "引数": "text=JSON Lines 文字列",
+  "戻り値": "成功時はイベント列と切捨て有無、途中行が破損なら行番号(1始まり)付きの拒否"
+}
+*/
+export function parseJournal(text: string): JournalParseResult {
+  const lines = text.split("\n");
+  const tail = lines.pop() ?? "";
+  const events: JournalEvent[] = [];
+  const read = (line: string): JournalEvent | null => {
+    try {
+      const v: unknown = JSON.parse(line);
+      return isJournalEvent(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const e = read(lines[i]!);
+    if (!e) return { ok: false, reason: "corrupt_line", line: i + 1 };
+    events.push(e);
+  }
+  if (tail === "") return { ok: true, events, truncated: false };
+  const last = read(tail);
+  if (last) events.push(last);
+  return { ok: true, events, truncated: last === null };
 }

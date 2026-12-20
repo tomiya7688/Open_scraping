@@ -7,3 +7,4 @@ export * from "./network-policy.js";
 export * from "./network-egress.js";
 export * from "./redirect-policy.js";
 export * from "./flow-runner.js";
+export * from "./tls-policy.js";
