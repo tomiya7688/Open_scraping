@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.mp4-metadata",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.mp4-metadata/v1",
+      "capabilities": [
+        "mp4_metadata_reading"
+      ],
+      "operations": [
+        {
+          "name": "read_mp4_metadata",
+          "inputs": {
+            "data_base64": {
+              "type": "open-scraping.mp4-data-base64/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "metadata": {
+              "type": "open-scraping.mp4-metadata/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

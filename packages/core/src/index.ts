@@ -5,3 +5,4 @@ export * from "./bounded-queue.js";
 export * from "./emergency-stop-watchdog.js";
 export * from "./backpressure-gate.js";
 export * from "./waiting-queue.js";
+export * from "./execution-journal.js";
