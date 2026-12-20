@@ -1,8 +1,8 @@
 import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ContractDiagnostic, TypedValue } from "@open-scraping/contracts";
-import { createFlowRun } from "@open-scraping/core";
-import type { FlowInvoker, FlowRunSnapshot, SharedScheduler } from "@open-scraping/core";
+import { STAGE_NAMES, WaitingBoundedQueue, createFlowRun, validateStageCapacity } from "@open-scraping/core";
+import type { FlowInvoker, FlowRunSnapshot, SharedScheduler, WaitClock } from "@open-scraping/core";
 import type { OperationCancel, OperationRequest, OperationResult } from "@open-scraping/contracts";
 import { ComponentWorkerHost } from "./component-host.js";
 import type { ComponentWorkerHostOptions, HostOperationEvent } from "./component-host.js";
@@ -19,6 +19,19 @@ export interface RunFlowOptions {
   registry?: ComponentRegistry;
   /** 共有スケジューラ。渡すと resource_keys を持つノードの実行前にリースを取る */
   scheduler?: SharedScheduler;
+  /**
+   * 段の名前→容量設定。node.stage が一致するノードの同時実行数を capacity で抑える。
+   * 各設定は validateStageCapacity で検証する。max_memory_bytes はこの段階では検査しない（対象外）
+   */
+  stage_capacity?: Record<string, StageCapacitySetting>;
+  /** 段の待機に使う時計。省略時は実時間。試験用 */
+  stage_wait_clock?: WaitClock;
+}
+
+export interface StageCapacitySetting {
+  capacity: number;
+  max_memory_bytes: number;
+  wait_timeout_ms: number;
 }
 
 export type RunFlowStage = "register" | "resolve" | "inputs" | "plan" | "execute";
@@ -155,6 +168,104 @@ function schedulerRequestId(request: OperationRequest): string {
 
 /**
  * {
+ *   "責務": "段の容量上限を実行前に効かせる invoker の包み（状態は runFlow ごと）",
+ *   "処理": "ノードに stage があり設定があれば、WaitingBoundedQueue で枠を取る。満杯なら wait_timeout_ms まで待ち、時間切れは stage_capacity_timeout で投げる。完了で必ず枠を返す",
+ *   "フィールド": { "inner": "内側の invoker", "stageByNode": "ノードID→段名", "queues": "段名→枠キュー", "timeouts": "段名→待機ms" },
+ *   "補足": "stage が無い・設定が無いノードは委譲のみ"
+ * }
+ */
+class StageCapacityInvoker implements FlowInvoker {
+  readonly #inner: FlowInvoker;
+  readonly #stageByNode: ReadonlyMap<string, string>;
+  readonly #queues = new Map<string, WaitingBoundedQueue<number>>();
+  readonly #timeouts = new Map<string, number>();
+
+  constructor(
+    inner: FlowInvoker,
+    stageByNode: ReadonlyMap<string, string>,
+    settings: Record<string, StageCapacitySetting>,
+    clock: WaitClock | undefined
+  ) {
+    this.#inner = inner;
+    this.#stageByNode = stageByNode;
+    for (const [name, setting] of Object.entries(settings)) {
+      this.#queues.set(name, new WaitingBoundedQueue<number>(setting.capacity, clock));
+      this.#timeouts.set(name, setting.wait_timeout_ms);
+    }
+  }
+
+  /**
+   * {
+   *   "責務": "段の枠を取ってからノードを実行し、終了時に枠を返す",
+   *   "引数": { "request": "操作要求" },
+   *   "戻り値": "内側の invoker の結果",
+   *   "エラー": "待機が時間切れなら stage_capacity_timeout を含む Error を投げる"
+   * }
+   */
+  async invoke(request: OperationRequest): Promise<OperationResult> {
+    const stage = request.node_id === undefined ? undefined : this.#stageByNode.get(request.node_id);
+    const queue = stage === undefined ? undefined : this.#queues.get(stage);
+    if (stage === undefined || queue === undefined) return this.#inner.invoke(request);
+    const offered = await queue.offerWait(1, this.#timeouts.get(stage) ?? 0);
+    if (!offered.ok) throw new Error(`stage_capacity_timeout: stage ${stage}`);
+    try {
+      return await this.#inner.invoke(request);
+    } finally {
+      queue.take();
+    }
+  }
+
+  /**
+   * {
+   *   "責務": "取消を内側の invoker へ渡す",
+   *   "引数": { "request": "取消要求" },
+   *   "戻り値": "内側の cancel の完了"
+   * }
+   */
+  async cancel(request: OperationCancel): Promise<void> {
+    await this.#inner.cancel(request);
+  }
+}
+
+/**
+ * {
+ *   "責務": "フロー定義から stage を持つノードの対応表を作る",
+ *   "引数": { "flowJson": "フロー定義" },
+ *   "戻り値": "ノードID→段名（空でない文字列のみ）"
+ * }
+ */
+function collectStages(flowJson: unknown): Map<string, string> {
+  const map = new Map<string, string>();
+  const nodes = (flowJson as { nodes?: unknown } | null)?.nodes;
+  if (!Array.isArray(nodes)) return map;
+  for (const node of nodes as Array<{ id?: unknown; stage?: unknown }>) {
+    if (typeof node?.id === "string" && typeof node.stage === "string" && node.stage.length > 0) {
+      map.set(node.id, node.stage);
+    }
+  }
+  return map;
+}
+
+/**
+ * {
+ *   "責務": "段ごとの単一設定を validateStageCapacity で検証する",
+ *   "処理": "同じ設定を4段へ複製して検証にかける（4段の揃いを満たすため）",
+ *   "引数": { "settings": "段名→設定" },
+ *   "戻り値": "null なら正常、文字列なら失敗理由"
+ * }
+ */
+function checkStageSettings(settings: Record<string, StageCapacitySetting>): string | null {
+  for (const [name, setting] of Object.entries(settings)) {
+    const result = validateStageCapacity(
+      STAGE_NAMES.map((stage) => ({ ...(setting as object), stage }))
+    );
+    if (!result.ok) return `stage_capacity.${name}: ${result.reason}`;
+  }
+  return null;
+}
+
+/**
+ * {
  *   "責務": "フロー定義から resource_keys を持つノードの対応表を作る",
  *   "引数": { "flowJson": "フロー定義" },
  *   "戻り値": "ノードID→resource_keys（空でないものだけ）"
@@ -218,6 +329,12 @@ export async function runFlow(
     };
   }
 
+  const stageError =
+    options.stage_capacity === undefined ? null : checkStageSettings(options.stage_capacity);
+  if (stageError !== null) {
+    return { ok: false, stage: "plan", reason: stageError, diagnostics: [] };
+  }
+
   registry.markRunUsage(options.run_id, bindings.value);
   const host = new ComponentWorkerHost(registry, options.host_options ?? {});
   const invoker = host.createRunInvoker(bindings.value, {
@@ -227,10 +344,15 @@ export async function runFlow(
 
   try {
     const keysByNode = options.scheduler === undefined ? new Map<string, string[]>() : collectResourceKeys(flowJson);
-    const flowInvoker: FlowInvoker =
+    const scheduled: FlowInvoker =
       options.scheduler !== undefined && keysByNode.size > 0
         ? new SchedulingInvoker(invoker, options.scheduler, keysByNode)
         : invoker;
+    const stageByNode = options.stage_capacity === undefined ? new Map<string, string>() : collectStages(flowJson);
+    const flowInvoker: FlowInvoker =
+      options.stage_capacity !== undefined && stageByNode.size > 0
+        ? new StageCapacityInvoker(scheduled, stageByNode, options.stage_capacity, options.stage_wait_clock)
+        : scheduled;
     const run = createFlowRun(flowJson, flowInvoker, { run_id: options.run_id });
     if (!run.ok) {
       return {

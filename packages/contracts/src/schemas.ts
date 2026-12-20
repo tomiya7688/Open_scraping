@@ -127,6 +127,7 @@ export const FLOW_CONFIG_SCHEMA = {
           propertyNames: localName,
           additionalProperties: { $ref: "#/$defs/flowValue" }
         },
+        stage: { type: "string", minLength: 1 },
         resource_keys: {
           type: "array",
           uniqueItems: true,

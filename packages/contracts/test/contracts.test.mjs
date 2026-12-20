@@ -277,6 +277,22 @@ test("node resource_keys rejects duplicate or empty keys", async () => {
   }
 });
 
+test("node stage accepts a non-empty string", async () => {
+  const flow = await example("local-processing.json");
+  flow.nodes[0].stage = "Fetch";
+
+  const result = validateFlowConfig(flow, manifests);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+});
+
+test("node stage rejects an empty string", async () => {
+  const flow = await example("local-processing.json");
+  flow.nodes[0].stage = "";
+
+  const result = validateFlowConfig(flow, manifests);
+  assert.equal(result.ok, false);
+});
+
 test("dangling references are rejected without implicit rewiring", async () => {
   const flow = await example("local-processing.json");
   flow.nodes[0].inputs.text.$ref = "nodes.missing.outputs.text";

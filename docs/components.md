@@ -348,3 +348,16 @@
 残っている事項は次のとおりです。
 - 期限付き許可と段の容量設定は、まだ実行の経路の全体には組み込んでいません。
 - Issue #82・#86 は Refs のみで、閉じていません。
+
+## 25. 第13回の実装（フロー実行への段の容量の接続）
+
+第13回では、フロー定義のノードに任意の `stage` を足し、`runFlow` の `stage_capacity` で段ごとの同時実行数を制限しました（Issue #85）。
+
+| 対象 | Issue | 内容 | 制限 |
+|---|---|---|---|
+| stage（contracts） | #85 | ノードの任意項目。空でない文字列。段の名前の集合は制限しない | 段の名前は運用が決める |
+| stage_capacity（host の runFlow） | #85 | 段ごとの同時実行数（capacity）を効かせる。上限を超えたノードは待機し、待ち時間（wait_timeout_ms）を過ぎると failed（reason は stage_capacity_timeout）になる。状態は runFlow ごとに持つ | max_memory_bytes は検査しない。段の設定は validateStageCapacity で検証する |
+
+残っている事項は次のとおりです。
+- max_memory_bytes による、メモリ上限の実施は未実装です。
+- Issue #85 は Refs のみで、閉じていません。

@@ -34,6 +34,7 @@ export interface FlowNode {
   operation: string;
   inputs: Record<string, FlowValue>;
   resource_keys?: string[];
+  stage?: string;
   policy?: FlowNodePolicy;
 }
 
