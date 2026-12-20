@@ -154,9 +154,11 @@
 - handoff-detector に操作 `message_key`（handoffMessageKey）を追加しました。
 - wrapper-repair の find_best_match と detect_breakage は、入力 `minScore`（任意、既定 3）を受け取ります。
 - フロー定義からの呼び出しを `packages/host/src/flow-runner.ts` の `runFlow` に追加しました。manifest の登録、束縛解決、invoker の作成、FlowRun の開始をまとめ、失敗は例外でなく値（stage と reason）で返します。
+- `runFlow` は実行時の入力注入（options.inputs）に対応しました。未知の名前と型の不一致は stage `inputs` の失敗値になります。
+- `runFlow` は束縛解決の後に markRunUsage、終了時（finally）に releaseRun を呼びます。実行中の部品は registry.remove で外れません。
+- `packages/core/src/waiting-queue.ts` に待機付きの有界キュー（WaitingBoundedQueue）を追加しました。満杯時はFIFOで待ち、時間切れは `timeout` の値で返します。Issue #85 の待機部分にあたります。
 
 残っている事項は次のとおりです。
-- 実行時の入力注入はありません（flow 内の静的 inputs のみ）。
-- markRunUsage / releaseRun は本番から未呼び出しです。
+- 待機キューは、まだ全段の処理へ組み込んでいません。メモリ上限と AbortSignal による中断も未実装です。
 - FlowRun の restore は未実装です。
 - 25部品すべてをホストの実行経路で呼ぶ検査を `components/_shared/test/host-invoke.test.mjs` に追加しました（25件成功）。

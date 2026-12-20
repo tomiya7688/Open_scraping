@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "real-dedupe-flow",
+  "description": "内製の完全一致重複フィルター部品（exact-duplicate-filter）を実際に起動する end-to-end の例です。入力はフロー定義内の静的な records 配列で、detect 操作を1回実行します。モックではありません。",
+  "inputs": {
+    "records": {
+      "type": "open-scraping.byte-items/v1",
+      "value": [
+        { "id": "a", "bytes": "c2FtZQ==" },
+        { "id": "b", "bytes": "c2FtZQ==" },
+        { "id": "c", "bytes": "b3RoZXI=" }
+      ]
+    }
+  },
+  "components": {
+    "dedupe": {
+      "implementation": "open-scraping.exact-duplicate-filter",
+      "contract": "open-scraping.exact-duplicate-filter/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "detect",
+      "component": "dedupe",
+      "operation": "detect",
+      "inputs": {
+        "items": {
+          "$ref": "flow.inputs.records"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "result": {
+      "$ref": "nodes.detect.outputs.result"
+    }
+  }
+}
