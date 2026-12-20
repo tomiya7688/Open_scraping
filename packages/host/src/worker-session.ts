@@ -31,6 +31,18 @@ interface SessionCallbacks {
   on_event(event: HostOperationEvent): void;
 }
 
+/*
+{
+  "責務": "コンポーネントの worker プロセスを起動し、初期化まで済ませたセッションを返す",
+  "処理": "登録と権限を確かめ、子プロセスを spawn して JSON-RPC の peer を作る。component.initialize の応答を検証する。返すセッションには読み取り専用の pid（子プロセスの pid）を含める",
+  "引数": "registry: コンポーネント登録簿 / options: worker ホストの設定 / runId: 実行ID / request: 操作の要求 / component: 解決済みのコンポーネント / callbacks: 通知・要求・イベントの受け口",
+  "戻り値": "WorkerSession に読み取り専用の pid を加えたセッション",
+  "エラー": "未登録・権限拒否・初期化の失敗・応答の不一致は HostInvocationError を投げる",
+  "補足": [
+    "pid は子プロセスの起動に失敗した場合 undefined になる"
+  ]
+}
+*/
 export async function openWorkerSession(
   registry: ComponentRegistry,
   options: ComponentWorkerHostOptions,
@@ -38,7 +50,7 @@ export async function openWorkerSession(
   request: OperationRequest,
   component: ResolvedComponentSnapshot,
   callbacks: SessionCallbacks
-): Promise<WorkerSession> {
+): Promise<WorkerSession & { readonly pid: number | undefined }> {
   const registration = registry.get(
     component.implementation,
     component.version
@@ -97,14 +109,18 @@ export async function openWorkerSession(
 
   let peer: JsonRpcPeer;
 
-  const session: WorkerSession = {
+  const session: WorkerSession & { readonly pid: number | undefined } = {
     peer: undefined as unknown as JsonRpcPeer,
     manifest,
     grants,
     grace_ms:
       manifest.cancellation.grace_ms ??
       options.default_cancel_grace_ms ??
-      500
+      500,
+    // 子プロセスの pid を読み取り専用で公開する（書き込み・再設定はできない）
+    get pid(): number | undefined {
+      return child.pid;
+    }
   };
 
   peer = new JsonRpcPeer(child, {
