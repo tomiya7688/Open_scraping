@@ -162,3 +162,23 @@
 - 待機キューは、まだ全段の処理へ組み込んでいません。メモリ上限と AbortSignal による中断も未実装です。
 - FlowRun の restore は未実装です。
 - 25部品すべてをホストの実行経路で呼ぶ検査を `components/_shared/test/host-invoke.test.mjs` に追加しました（25件成功）。
+
+## 13. 第4回の内製部品（2026-12-20時点）
+
+次の8部品を純粋関数として追加し、worker.mjs とmanifest.json を備えました。すべて Node 標準ライブラリのみを使い、ネットワーク接続やファイル書込みはしません。統合検査（`components/_shared/test/host-invoke.test.mjs`）で、実際のワーカー経路から呼べることを確認しています。
+
+| 部品 | Issue | 操作 | 範囲 |
+| --- | --- | --- | --- |
+| binary-payload-decoder | #61 | decode_protobuf / decode_cbor | Protobuf の wire format と最小限の CBOR。group・浮動小数・不定長は未対応 |
+| sse-parser | #58 | parse_sse | WHATWG の仕様に従うパース。チャンク境界・CRLF・複数行 data を扱う。retry は出力しない |
+| archive-source | #67 | build_url / select_snapshot | Wayback の URL 組立てと、最も近い時刻の選択。CDX 取得と HTTP は未実装 |
+| hydration-state-extractor | #56 | extract_hydration_states | __NEXT_DATA__・__INITIAL_STATE__・__NUXT__ などの埋め込み状態。JavaScript は実行しない |
+| image-candidate-classifier | #29 | classify_images | 元画像・プレビュー・アイコンの区別と MIME 食い違いの警告。画像データは扱わない |
+| network-environment-config | #64 | normalize_network_config | proxy・custom CA・mTLS の検証。認証情報はマスクし参照名のみ受け取る。TLS 検証の無効化は拒否する |
+| warc-reader | #68 | read_warc | WARC 1.0 の読取り。gzip は検出のみで非対応。MHTML は対象外 |
+| extraction-benchmark-metrics | #54 | aggregate_benchmark | ベンチマーク単位の集計（マクロ・マイクロ平均）。マイクロ平均は tokens が無い時に件数平均で代用し、method に記録する |
+
+残っている事項は次のとおりです。
+- Issue はいずれも Refs のみで、閉じていません。各 Issue の完了条件（大規模試験や実サイトでの検証など）は未達です。
+- 取得の実行（HTTP・CDX・ブラウザ経由）はこの節の部品には含まれません。
+- 独立レビュー（cloud-review）は未実施です。
