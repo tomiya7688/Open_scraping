@@ -18,6 +18,14 @@ SOURCE_EXTENSIONS = tuple(
 )
 # model の指定が必須になる汎用の型(None は subagent_type の省略)
 GENERIC_TYPES = (None, "", "general-purpose", "claude")
+# モデル別の配分上限(比率)。合計に対する各段階の取り分
+TIER_SHARE = {"haiku": 0.80, "sonnet": 0.18, "opus": 0.02}
+# 組み込みの実装担当の型と、その型が使う段階
+TIER_BY_TYPE = {"implementer": "haiku", "implementer-sonnet": "sonnet", "implementer-opus": "opus"}
+# 比率の判定に足す余裕(件数)
+SLACK = 1
+# 利用件数の台帳(プロジェクト直下の相対パス)
+LEDGER_RELATIVE = os.path.join(".claude", "state", "agent-usage.json")
 # 端末固有の作業用フォルダは配布版では持たない
 SCRATCH_DIR = None
 
@@ -183,6 +191,136 @@ def check_agent(data, tool_input):
 
 
 # {
+#   "責務": {"normalize_tier": "文字列から段階名(haiku / sonnet / opus)を取り出す"},
+#   "処理": ["文字列を小文字にする", "haiku、sonnet、opus の順に部分一致を調べる"],
+#   "引数": {"text": "モデル名や定義の文字列"},
+#   "戻り値": {"tier": "見つかった段階名。無ければ None"}
+# }
+def normalize_tier(text):
+    # 文字列以外は段階を判定できないため None とする
+    if not isinstance(text, str):
+        return None
+    lowered = text.lower()
+    for tier in ("haiku", "sonnet", "opus"):
+        if tier in lowered:
+            return tier
+    return None
+
+
+# {
+#   "責務": {"resolve_tier": "サブエージェント呼び出しが使う段階を決める"},
+#   "処理": ["tool_input の model を見る", "subagent_type の組み込み対応を見る", "定義ファイルの model を見る", "どれも無ければ haiku とする"],
+#   "引数": {"data": "フックの入力全体", "tool_input": "ツールの入力"},
+#   "戻り値": {"tier": "決まった段階名"}
+# }
+def resolve_tier(data, tool_input):
+    tier = normalize_tier(tool_input.get("model"))
+    if tier:
+        return tier
+    name = tool_input.get("subagent_type")
+    if isinstance(name, str) and name in TIER_BY_TYPE:
+        return TIER_BY_TYPE[name]
+    # 定義ファイルの読込みは名前がある場合だけ行う
+    if isinstance(name, str) and name:
+        fields = find_definition(name, data.get("cwd") or "")
+        if fields is not None:
+            tier = normalize_tier(fields.get("model"))
+            if tier:
+                return tier
+    return "haiku"
+
+
+# {
+#   "責務": {"project_dir": "プロジェクトのフォルダを返す"},
+#   "処理": ["CLAUDE_PROJECT_DIR があればそれを使う", "無ければ入力の cwd を使う"],
+#   "引数": {"data": "フックの入力全体"},
+#   "戻り値": {"project": "プロジェクトのフォルダ。不明なら空文字"}
+# }
+def project_dir(data):
+    return os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ""
+
+
+# {
+#   "責務": {"load_ledger": "利用件数の台帳を読む"},
+#   "処理": ["ファイルを JSON として読む", "段階ごとの件数を整数にそろえる", "無い・壊れている場合は全て 0 にする"],
+#   "引数": {"path": "台帳ファイルのパス"},
+#   "戻り値": {"ledger": "{\"counts\": {\"haiku\": int, \"sonnet\": int, \"opus\": int}}"}
+# }
+def load_ledger(path):
+    zero = {"counts": {tier: 0 for tier in TIER_SHARE}}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            raw = json.load(handle)
+        counts = raw.get("counts", {})
+        return {"counts": {tier: int(counts.get(tier, 0)) for tier in TIER_SHARE}}
+    except Exception:
+        # 台帳が無い・壊れている場合は未使用として扱う
+        return zero
+
+
+# {
+#   "責務": {"save_ledger": "利用件数の台帳を書き換える"},
+#   "処理": ["親フォルダを作る", "一時ファイルに書く", "os.replace で差し替える"],
+#   "引数": {"path": "台帳ファイルのパス", "ledger": "書く内容"},
+#   "戻り値": {},
+#   "副作用": {"file": "台帳ファイルを置き換える"}
+# }
+def save_ledger(path, ledger):
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".agent-usage-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(ledger, handle)
+        os.replace(tmp, path)
+    except Exception:
+        # 失敗した一時ファイルは残さず、例外は呼び出し側へ任せる
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+# {
+#   "責務": {"allowed_tiers": "今の件数で追加できる段階の一覧を求める"},
+#   "処理": ["件数の合計を求める", "段階ごとに 件数+1 が 上限+余裕 以下か調べる"],
+#   "引数": {"counts": "段階ごとの件数"},
+#   "戻り値": {"allowed": "使える段階名の一覧"}
+# }
+def allowed_tiers(counts):
+    total = sum(counts.values())
+    allowed = []
+    for tier, share in TIER_SHARE.items():
+        if counts[tier] + 1 <= share * (total + 1) + SLACK:
+            allowed.append(tier)
+    return allowed
+
+
+# {
+#   "責務": {"check_ratio": "規則3(モデル別の配分上限)を判定し、通す場合は件数を記録する"},
+#   "処理": ["使う段階を決める", "台帳を読む", "段階が使えなければ理由を作る", "使えれば件数を 1 増やして台帳を保存する"],
+#   "引数": {"data": "フックの入力全体", "tool_input": "ツールの入力"},
+#   "戻り値": {"reason": "拒否する場合は理由、通す場合は None"},
+#   "副作用": {"ledger": "通した場合に台帳の件数を 1 増やす"}
+# }
+def check_ratio(data, tool_input):
+    tier = resolve_tier(data, tool_input)
+    path = os.path.join(project_dir(data), LEDGER_RELATIVE)
+    ledger = load_ledger(path)
+    allowed = allowed_tiers(ledger["counts"])
+    if tier not in allowed:
+        if allowed:
+            return (
+                "[delegate_impl] 比率の上限に達したため拒否。今使えるモデル: "
+                + ", ".join(allowed)
+                + " (指定は model で行う)"
+            )
+        return "[delegate_impl] 比率の上限のため、しばらく待つか、利用者に配分の変更を相談してください。"
+    ledger["counts"][tier] += 1
+    save_ledger(path, ledger)
+    return None
+
+
+# {
 #   "責務": {"main": "フックの入力を読み、拒否する場合だけ JSON を出力する"},
 #   "処理": ["利用者の逃げ道の環境変数を確認する", "利用者側に同じフックがあれば任せる", "stdin を UTF-8 の JSON として読む", "ツールに応じた規則で判定する", "拒否の理由があれば出力する"],
 #   "引数": {},
@@ -207,6 +345,9 @@ def main():
         reason = check_edit(data, tool_input)
     elif tool in AGENT_TOOLS:
         reason = check_agent(data, tool_input)
+        # モデル指定が通った後に、配分の上限を判定する
+        if reason is None:
+            reason = check_ratio(data, tool_input)
 
     if reason:
         output = {
