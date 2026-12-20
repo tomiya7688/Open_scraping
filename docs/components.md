@@ -286,3 +286,16 @@
 
 残っている事項は次のとおりです。
 - Issue #82 の残りは、接続先別の期限付き許可と、TLS の詳細な設定（証明書の失効確認など）です。Issue は Refs のみで、閉じていません。
+
+## 21. 第9回の実装（フロー実行と共有スケジューラーの接続）
+
+第9回では、フロー定義のノードに任意の `resource_keys` を追加し、`runFlow` に `scheduler` を渡すと、資源キーを持つノードだけリースを取ってから実行するようにしました（Issue #9）。
+
+| 対象 | Issue | 内容 | 制限 |
+|---|---|---|---|
+| resource_keys（contracts） | #9 | ノードの任意項目。文字列の配列で、重複と空文字は不可 | 資源キーの意味（ホスト名など）は部品・運用が決める |
+| runFlow の scheduler オプション（host） | #9 | scheduler と resource_keys の両方があるノードだけ、invoke の前に acquire し、finally で release する。request_id は `run_id:node_id` | scheduler が無ければ従来どおり。複数 run の共有は、同じ scheduler を渡すことで行う |
+
+残っている事項は次のとおりです。
+- 取消・拒否されたリースの扱いは、ノード単位の failed に限る。フロー全体の中断との連携は未実装です。
+- Issue #9 は Refs のみで、閉じていません。

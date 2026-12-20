@@ -259,6 +259,24 @@ test("the three documented FlowConfig examples pass full validation", async () =
   }
 });
 
+test("node resource_keys accepts unique non-empty strings", async () => {
+  const flow = await example("local-processing.json");
+  flow.nodes[0].resource_keys = ["site:a", "site:b"];
+
+  const result = validateFlowConfig(flow, manifests);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+});
+
+test("node resource_keys rejects duplicate or empty keys", async () => {
+  for (const keys of [["a", "a"], [""], "a"]) {
+    const flow = await example("local-processing.json");
+    flow.nodes[0].resource_keys = keys;
+
+    const result = validateFlowConfig(flow, manifests);
+    assert.equal(result.ok, false, JSON.stringify(keys));
+  }
+});
+
 test("dangling references are rejected without implicit rewiring", async () => {
   const flow = await example("local-processing.json");
   flow.nodes[0].inputs.text.$ref = "nodes.missing.outputs.text";

@@ -33,6 +33,7 @@ export interface FlowNode {
   component: string;
   operation: string;
   inputs: Record<string, FlowValue>;
+  resource_keys?: string[];
   policy?: FlowNodePolicy;
 }
 
