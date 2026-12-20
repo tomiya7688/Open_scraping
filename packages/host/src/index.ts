@@ -8,4 +8,5 @@ export * from "./network-egress.js";
 export * from "./redirect-policy.js";
 export * from "./flow-runner.js";
 export * from "./tls-policy.js";
+export * from "./tls-peer.js";
 export * from "./journal-file.js";
