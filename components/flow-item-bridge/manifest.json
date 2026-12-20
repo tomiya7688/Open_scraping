@@ -1,0 +1,81 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.flow-item-bridge",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.flow-item-bridge/v1",
+      "capabilities": [
+        "flow_item_bridging"
+      ],
+      "operations": [
+        {
+          "name": "bytes_to_records",
+          "inputs": {
+            "items": {
+              "type": "open-scraping.byte-items/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "records": {
+              "type": "open-scraping.record-items/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "extract_kept_ids",
+          "inputs": {
+            "result": {
+              "type": "open-scraping.exact-duplicate-result/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "ids": {
+              "type": "open-scraping.record-ids/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "records_to_quality_items",
+          "inputs": {
+            "records": {
+              "type": "open-scraping.record-items/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "items": {
+              "type": "open-scraping.quality-items/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

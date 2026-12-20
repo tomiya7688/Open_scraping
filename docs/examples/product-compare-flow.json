@@ -2,7 +2,7 @@
   "schema_version": "0.3",
   "kind": "flow",
   "id": "product-compare-flow",
-  "description": "一般向けの商品比較フローの最初の形です（Issue #41）。入力は商品候補 records（name・price・url を持つ配列）です。内製の exact-duplicate-filter（detect）で完全一致の重複を除き、内製の quality-filter（judge）で商品名の読取可否を確認する2段の nodes を持ちます。現時点では2段は直列に接続されていません。detect の出力は kept の id だけで、judge の items 型（quality-items/v1）と一致しないため、judge は商品名を text に入れた静的な items を受け取ります。接続には変換部品が必要です。おすすめ選別や外部サイトへの検索は含みません。",
+  "description": "一般向けの商品比較フローです（Issue #41）。入力は商品候補 records（byte-items/v1。bytes は name・price・url の JSON を base64 にしたもの）です。内製の exact-duplicate-filter（detect）で完全一致の重複を除き、flow-item-bridge で kept の ID 配列を取り出し、record-projector で kept の項目だけを選び、flow-item-bridge で quality-items/v1 に変換して、quality-filter（judge）で商品名の読取可否を確認する直列の nodes です。おすすめ選別や外部サイトへの検索は含みません。",
   "inputs": {
     "records": {
       "type": "open-scraping.byte-items/v1",
@@ -43,6 +43,18 @@
       "contract": "open-scraping.quality-filter/v1",
       "config": {},
       "implementation_version": "0.1.0"
+    },
+    "bridge": {
+      "implementation": "open-scraping.flow-item-bridge",
+      "contract": "open-scraping.flow-item-bridge/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    },
+    "projector": {
+      "implementation": "open-scraping.record-projector",
+      "contract": "open-scraping.record-projector/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
     }
   },
   "nodes": [
@@ -57,17 +69,55 @@
       }
     },
     {
+      "id": "kept_ids",
+      "component": "bridge",
+      "operation": "extract_kept_ids",
+      "inputs": {
+        "result": {
+          "$ref": "nodes.detect.outputs.result"
+        }
+      }
+    },
+    {
+      "id": "to_records",
+      "component": "bridge",
+      "operation": "bytes_to_records",
+      "inputs": {
+        "items": {
+          "$ref": "flow.inputs.records"
+        }
+      }
+    },
+    {
+      "id": "project",
+      "component": "projector",
+      "operation": "project_records",
+      "inputs": {
+        "records": {
+          "$ref": "nodes.to_records.outputs.records"
+        },
+        "ids": {
+          "$ref": "nodes.kept_ids.outputs.ids"
+        }
+      }
+    },
+    {
+      "id": "to_quality",
+      "component": "bridge",
+      "operation": "records_to_quality_items",
+      "inputs": {
+        "records": {
+          "$ref": "nodes.project.outputs.selected"
+        }
+      }
+    },
+    {
       "id": "judge",
       "component": "quality_check",
       "operation": "judge",
       "inputs": {
         "items": {
-          "type": "open-scraping.quality-items/v1",
-          "value": [
-            { "id": "p1", "text": "静音メカニカルキーボード 茶軸" },
-            { "id": "p2", "text": "静音メカニカルキーボード 茶軸" },
-            { "id": "p3", "text": "静音メカニカルキーボード 赤軸" }
-          ]
+          "$ref": "nodes.to_quality.outputs.items"
         },
         "rules": {
           "type": "open-scraping.quality-rules/v1",
