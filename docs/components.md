@@ -203,3 +203,22 @@
 - Issue はいずれも Refs のみで、閉じていません。完了条件（大規模試験や実サイトでの検証など）は未達です。
 - ExecutionJournal は FlowRun に組み込まれていません。
 - 独立レビュー（cloud-review）は未実施です。
+
+## 15. 第6回の内製部品と実行の追加（2026-12-20時点）
+
+次の6部品と、実行の追加を行いました。部品はすべて純粋関数で、Node 標準ライブラリのみを使います。ネットワーク接続は含みません。
+
+| 部品・追加 | Issue | 内容 | 範囲 |
+| --- | --- | --- | --- |
+| search-result-parser | #19〜#22 | Google・Bing・DuckDuckGo・Yahoo の検索結果 HTML から、順位・タイトル・URL・抜粋を取り出す | 正規表現による抽出。入れ子や属性内の `>` は誤ることがある。検索の実行は含まない |
+| meta-search-merger | #23 | 複数エンジンの結果を Reciprocal Rank Fusion で統合し、URL で重複を除く | URL の正規化は末尾スラッシュとフラグメントの除去のみ |
+| composed-tree-walker | #57 | 簡易な木を、Shadow DOM と iframe の文書も含めて走査する | ブラウザは使わない。深さ・要素数の上限で打ち切る |
+| network-response-normalizer | #55 | 取得済みの応答から JSON と GraphQL を取り出す | 2xx 以外と 1MiB 超の応答は除外して理由を記録する |
+| record-projector | #41 | ID の配列で項目を選び、元の順序を保つ | 商品比較フローの重複除去と品質確認をつなぐ変換 |
+| ExecutionJournal の組込み（core） | #10 | FlowRun に journal を渡すと、開始・完了・失敗を追記し、再開時は完了済みの出力を復元して未完了ノードだけを実行する | 不整合なジャーナルはコンストラクタで例外になる |
+
+残っている事項は次のとおりです。
+- 商品比較フロー例（`docs/examples/product-compare-flow.json`）は、まだ record-projector を使うように更新していません。
+- ExecutionJournal の永続化、世代管理、障害注入の試験は未実装です。
+- Issue はいずれも Refs のみで、閉じていません。完了条件は未達です。
+- 独立レビュー（cloud-review）は未実施です。

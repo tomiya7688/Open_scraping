@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.record-projector",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.record-projector/v1",
+      "capabilities": [
+        "record_projection"
+      ],
+      "operations": [
+        {
+          "name": "project_records",
+          "inputs": {
+            "records": {
+              "type": "open-scraping.record-items/v1",
+              "required": true
+            },
+            "ids": {
+              "type": "open-scraping.record-ids/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "selected": {
+              "type": "open-scraping.record-items/v1",
+              "required": true
+            },
+            "missing": {
+              "type": "open-scraping.record-ids/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

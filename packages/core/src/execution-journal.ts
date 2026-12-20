@@ -103,6 +103,24 @@ export class ExecutionJournal {
 
   /*
   {
+    "責務": "完了済みノードのイベントだけを残して連番を振り直す",
+    "処理": "開始のみ・失敗ノードの履歴を捨て、再開時に開始を再記録できるようにする",
+    "戻り値": "なし",
+    "副作用": "内部列を置換"
+  }
+  */
+  rewindToCompleted(): void {
+    const rebuilt = rebuildJournalState(this.#events);
+    if (!rebuilt.ok) return;
+    const kept = this.#events
+      .filter((e) => rebuilt.value.completed.has(e.node_id))
+      .map((e, i) => ({ ...e, seq: i + 1 }));
+    this.#events.length = 0;
+    this.#events.push(...kept);
+  }
+
+  /*
+  {
     "責務": "記録済みイベントのコピーを返す",
     "戻り値": "イベント配列(読み取り専用)"
   }

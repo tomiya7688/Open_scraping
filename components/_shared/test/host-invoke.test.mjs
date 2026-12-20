@@ -50,6 +50,14 @@ const SAMPLES = {
   "binary-payload-decoder": {
     bytes_base64: "CJYB"
   },
+  "composed-tree-walker": {
+    tree: {
+      tag: "div",
+      attrs: {},
+      text: "",
+      children: [{ tag: "p", attrs: {}, text: "a", children: [] }]
+    }
+  },
   "data-url-decoder": {
     input: "data:text/plain;base64,aGVsbG8=",
     maxBytes: 1024
@@ -133,6 +141,9 @@ const SAMPLES = {
   "media-manifest": {
     text: '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,RESOLUTION="1280x720"\nlow/index.m3u8\n'
   },
+  "meta-search-merger": {
+    lists: [[{ rank: 1, title: "t", url: "https://example.com/a", snippet: "" }]]
+  },
   "mp4-metadata": {
     data_base64: "AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQ=="
   },
@@ -147,6 +158,17 @@ const SAMPLES = {
   },
   "network-environment-config": {
     config: { proxy: { url: "http://proxy.example:8080" } }
+  },
+  "network-response-normalizer": {
+    records: [
+      {
+        url: "https://example.com/api",
+        method: "GET",
+        status: 200,
+        content_type: "application/json",
+        body_base64: "e30="
+      }
+    ]
   },
   "numeric-normalizer": {
     raw: "1,234.5",
@@ -173,6 +195,10 @@ const SAMPLES = {
   "query-interpreter": {
     text: "cheap hotels in Tokyo"
   },
+  "record-projector": {
+    records: [{ id: "a", name: "x" }],
+    ids: ["a"]
+  },
   "repeat-record-detector": {
     tree: {
       tag: "ul",
@@ -197,6 +223,10 @@ const SAMPLES = {
       }
     ],
     mode: "all"
+  },
+  "search-result-parser": {
+    engine: "duckduckgo",
+    html: '<html><body><div class="result web-result"><a class="result__a" href="https://example.com/a">Example A</a><a class="result__snippet" href="#">Snippet A.</a></div></body></html>'
   },
   "site-search-config": {
     entries: [{ id: "example", baseUrl: "https://example.com", searchPath: "search?q={q}" }]

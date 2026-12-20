@@ -1,0 +1,31 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.composed-tree-walker",
+  "version": "0.1.0",
+  "protocol": { "name": "open-scraping.component-rpc", "version": "1" },
+  "contracts": [
+    {
+      "id": "open-scraping.composed-tree-walker/v1",
+      "capabilities": ["composed_tree_walk"],
+      "operations": [
+        {
+          "name": "walk_composed",
+          "inputs": {
+            "tree": { "type": "open-scraping.composed-tree/v1", "required": true },
+            "maxDepth": { "type": "open-scraping.depth-limit/v1", "required": false },
+            "maxElements": { "type": "open-scraping.element-limit/v1", "required": false }
+          },
+          "outputs": {
+            "elements": { "type": "open-scraping.composed-elements/v1", "required": true },
+            "truncated": { "type": "open-scraping.truncated-flag/v1", "required": true }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": { "type": "object", "additionalProperties": false },
+  "permissions": [],
+  "cancellation": { "mode": "cooperative", "grace_ms": 100 },
+  "runtime": { "transport": "stdio-jsonrpc", "command": "node", "args": ["worker.mjs"] }
+}
