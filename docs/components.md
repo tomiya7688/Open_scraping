@@ -377,3 +377,19 @@
 - 段ごとに担当の worker の pid を集め、一定間隔で `sampleProcessRss` を呼び、`evaluateStageMemory` で判定する。超過時は実行中のノードを failed にする。
 - Windows の測定は実機で未確認です。CI の Windows 環境で試験を通してから、段の判定に入れます。
 - Issue #85 は Refs のみで、閉じていません。
+
+## 27. 第15回の実装（段の実メモリを定期的に測る監視）
+
+第15回では、段ごとの担当 worker の pid を集めて RSS を一定間隔で測り、上限を超えた段を通知する `StageMemoryMonitor` を追加しました（Issue #85）。フロー実行には、まだ接続していません。
+
+| 対象 | 内容 |
+| --- | --- |
+| `StageMemoryMonitor`（`packages/host/src/stage-memory-monitor.ts`） | 測定値を `evaluateStageMemory` で判定し、超過した段の組が変わった時だけ `onExceeded` を呼ぶ。測定が周期を超えて続く間は、次の周期を飛ばす |
+| `openWorkerSession` の pid | 戻り値に読み取り専用の `pid` を加えた。既存の振る舞いは変えない |
+
+判断の理由: 通知は超過の組が変わった時だけにし、同じ通知を繰り返さないようにしました。RSS が取れない pid は、その段の判定から外します。
+
+未実施・次の作業:
+- フロー実行（`runFlow`）への接続。段と pid の対応を、実行中のノードから得る必要があります。超過時は実行中のノードを failed にします。
+- Linux 以外の OS では RSS が取れないため、通知の動作は Linux でのみ確かめています（Windows は CI で結果を見ます）。
+- Issue #85 は Refs のみで、閉じていません。
