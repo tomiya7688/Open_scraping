@@ -1,3 +1,4 @@
+import type { ExecutionJournal } from "./execution-journal.js";
 import type {
   FlowConfig, FlowNode, OperationCancel, OperationError, OperationRequest, OperationResult
 } from "@open-scraping/contracts";
@@ -56,6 +57,7 @@ export interface FlowRunOptions {
   run_id: string;
   max_inline_output_bytes?: number;
   now?: () => number;
+  journal?: ExecutionJournal;
 }
 
 export interface MutableNodeState {

@@ -1,5 +1,6 @@
 import type { FlowNode, OperationError, OperationRequest, OperationResult, ValidationResult } from "@open-scraping/contracts";
 import { createExecutionPlan } from "./execution-plan.js";
+import { planResume, type ExecutionJournal } from "./execution-journal.js";
 import { utf8ByteLength } from "./inline-bytes.js";
 import { resolveAvailableFlowOutputs, resolveFlowValue } from "./reference-resolution.js";
 import type {
@@ -39,6 +40,8 @@ export class FlowRun {
   #stopRequested = false;
   #stopReason = "user_requested";
   #startPromise?: Promise<FlowRunSnapshot>;
+  readonly #journal?: ExecutionJournal;
+  readonly #restored = new Set<string>();
 
   constructor(
     plan: ExecutionPlan,
@@ -58,6 +61,28 @@ export class FlowRun {
         node_id: planNode.node.id,
         status: "pending"
       });
+    }
+
+    if (options.journal) {
+      this.#journal = options.journal;
+      const resume = planResume(
+        options.journal.snapshot(),
+        plan.nodes.map(({ node }) => node.id)
+      );
+      if (!resume.ok) {
+        throw new Error(
+          `Inconsistent execution journal: ${resume.reason} (node "${resume.node_id}")`
+        );
+      }
+      for (const [nodeId, output] of resume.value.restored) {
+        const state = this.#states.get(nodeId);
+        if (!state) continue;
+        state.status = "succeeded";
+        state.outputs = output as Record<string, unknown>;
+        this.#restored.add(nodeId);
+      }
+      // 未完了ノードの履歴を捨て、再実行の開始を記録できる状態にする
+      options.journal.rewindToCompleted();
     }
   }
 
@@ -140,7 +165,11 @@ export class FlowRun {
   }
 
   async #execute(): Promise<FlowRunSnapshot> {
-    const pending = new Set(this.#plan.nodes.map(({ node }) => node.id));
+    const pending = new Set(
+      this.#plan.nodes
+        .map(({ node }) => node.id)
+        .filter((id) => !this.#restored.has(id))
+    );
     const deadlineMs =
       this.#now() + this.#plan.flow.execution.timeout_ms;
 
@@ -278,7 +307,32 @@ export class FlowRun {
     this.#active.set(operationId, promise);
   }
 
+  /*
+  {
+    "責務": "ノード実行の前後でジャーナルへ開始・完了・失敗を追記する",
+    "処理": "開始を記録し、実行後の状態に応じて完了または失敗を記録する(取消は開始のみ残し再開対象にする)",
+    "引数": "planNode=計画ノード / operationId=操作ID / deadlineMs=期限(ms)",
+    "戻り値": "なし",
+    "副作用": "journal があれば追記"
+  }
+  */
   async #executeNode(
+    planNode: ExecutionPlanNode,
+    operationId: string,
+    deadlineMs: number
+  ): Promise<void> {
+    const id = planNode.node.id;
+    this.#journal?.append("started", id);
+    await this.#runNode(planNode, operationId, deadlineMs);
+    const state = this.#states.get(id);
+    if (state?.status === "succeeded") {
+      this.#journal?.append("completed", id, state.outputs);
+    } else if (state?.status === "failed") {
+      this.#journal?.append("failed", id);
+    }
+  }
+
+  async #runNode(
     planNode: ExecutionPlanNode,
     operationId: string,
     deadlineMs: number
