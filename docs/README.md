@@ -67,6 +67,8 @@
 | [Webを使わない処理の例](examples/local-processing.json) | ブラウザ・検索部品なしで自作処理を接続する契約例 |
 | [AI生成テキスト出典評価・任意除外Component](../components/ai-text-origin-filter/README.md) | AI由来ラベルと外部検出器を区別したkeep/review/exclude。本文だけの判定は確定できず、原本を削除しない初期実装 |
 | [Webデータ抽出研究](research/web-extraction-methods.md) | wrapper induction、DOM/tree alignment、本文抽出、table、学習型・視覚型などの採用方針 |
+| [視覚抽出 fallback の評価](research/visual-extraction-eval.md) | VIPS・CoVA・MUSTIE 系の評価軸・候補・採否の基準（数値は未測定） |
+| [学習型 DOM 抽出 fallback の評価](research/learned-dom-extraction-eval.md) | SimpDOM・MarkupLM・DOM-LM 系の評価軸・候補・採否の基準（数値は未測定） |
 | [参考資料](references.md) | 技術候補の一次資料。採用・実装の保証ではない |
 
 ## この改訂で訂正したこと

@@ -58,6 +58,10 @@ const SAMPLES = {
       children: [{ tag: "p", attrs: {}, text: "a", children: [] }]
     }
   },
+  "cookie-jar-redactor": {
+    jar: "example.com\tTRUE\t/\tTRUE\t1900000000\tsid\tsample-value",
+    now: 1800000000
+  },
   "data-url-decoder": {
     input: "data:text/plain;base64,aGVsbG8=",
     maxBytes: 1024
@@ -78,6 +82,9 @@ const SAMPLES = {
     lastRequestAt: 1000,
     minIntervalMs: 500,
     nowMs: 1200
+  },
+  "dash-mpd-parser": {
+    mpd: '<?xml version="1.0"?><MPD><Period><AdaptationSet mimeType="video/mp4"><Representation id="v1" bandwidth="1000" codecs="avc1.42c01e"><SegmentList><SegmentURL media="a.m4s"/></SegmentList></Representation></AdaptationSet></Period></MPD>'
   },
   "exact-duplicate-filter": {
     items: [
@@ -178,6 +185,10 @@ const SAMPLES = {
     format: "csv",
     records: [{ value: "a", source: "https://example.com/a" }]
   },
+  "profile-validator": {
+    profile: { components: [{ component_id: "render-capture-decoder", operations: ["inspect_capture"] }] },
+    catalog: { "render-capture-decoder": ["inspect_capture"] }
+  },
   "quality-filter": {
     items: [{ id: "a", text: "This is a reasonable sample text with enough length to pass." }],
     rules: {}
@@ -213,6 +224,16 @@ const SAMPLES = {
       text: ""
     }
   },
+  "cache-export-decoder": {
+    entries: [
+      {
+        url: "https://example.com/a.json",
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body_base64: "eyJhIjoxfQ=="
+      }
+    ]
+  },
   "render-capture-decoder": {
     data_base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAAAAAAAA",
     mime: "image/png"
@@ -247,6 +268,18 @@ const SAMPLES = {
       ["apple", "100"],
       ["pear", "200"]
     ]
+  },
+  "video-chunk-planner": {
+    segments: [
+      { index: 0, duration_ms: 30000, bytes: 1000 },
+      { index: 1, duration_ms: 30000, bytes: 1000 },
+      { index: 2, duration_ms: 30000, bytes: 1000 }
+    ],
+    completed_indexes: [0],
+    chunk_size_ms: 60000
+  },
+  "text-extractor": {
+    html: "<html><body><p>Hello</p></body></html>"
   },
   "warc-reader": {
     data_base64:
