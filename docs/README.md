@@ -69,6 +69,9 @@
 | [Webデータ抽出研究](research/web-extraction-methods.md) | wrapper induction、DOM/tree alignment、本文抽出、table、学習型・視覚型などの採用方針 |
 | [視覚抽出 fallback の評価](research/visual-extraction-eval.md) | VIPS・CoVA・MUSTIE 系の評価軸・候補・採否の基準（数値は未測定） |
 | [学習型 DOM 抽出 fallback の評価](research/learned-dom-extraction-eval.md) | SimpDOM・MarkupLM・DOM-LM 系の評価軸・候補・採否の基準（数値は未測定） |
+| [WebRTC 受信の評価](research/webrtc-receive-eval.md) | DataChannel・MediaStream 経由の受信の比較軸と採否の基準（外部取得はしない） |
+| [ObaPick 手法の棚卸し](research/obapick-gap-analysis.md) | 参照・検証の経路の現状と欠けている部分（外部資料は未確認） |
+| [抽出 benchmark suite の設計](research/extraction-benchmark-suite.md) | SWDE・PLAtE・CleanEval を使う評価の目的・指標・保存形式（データ取得はしない） |
 | [参考資料](references.md) | 技術候補の一次資料。採用・実装の保証ではない |
 
 ## この改訂で訂正したこと

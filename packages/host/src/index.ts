@@ -6,6 +6,7 @@ export * from "./loopback-api.js";
 export * from "./network-policy.js";
 export * from "./network-egress.js";
 export * from "./redirect-policy.js";
+export * from "./destination-allowance.js";
 export * from "./flow-runner.js";
 export * from "./tls-policy.js";
 export * from "./tls-peer.js";
