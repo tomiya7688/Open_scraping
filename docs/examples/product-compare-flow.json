@@ -1,0 +1,95 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "product-compare-flow",
+  "description": "一般向けの商品比較フローの最初の形です（Issue #41）。入力は商品候補 records（name・price・url を持つ配列）です。内製の exact-duplicate-filter（detect）で完全一致の重複を除き、内製の quality-filter（judge）で商品名の読取可否を確認する2段の nodes を持ちます。現時点では2段は直列に接続されていません。detect の出力は kept の id だけで、judge の items 型（quality-items/v1）と一致しないため、judge は商品名を text に入れた静的な items を受け取ります。接続には変換部品が必要です。おすすめ選別や外部サイトへの検索は含みません。",
+  "inputs": {
+    "records": {
+      "type": "open-scraping.byte-items/v1",
+      "value": [
+        {
+          "id": "p1",
+          "name": "静音メカニカルキーボード 茶軸",
+          "price": 18000,
+          "url": "https://example.com/item/1",
+          "bytes": "eyJuYW1lIjoi6Z2Z6Z+z44Oh44Kr44OL44Kr44Or44Kt44O844Oc44O844OJIOiMtui7uCIsInByaWNlIjoxODAwMCwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pdGVtLzEifQ=="
+        },
+        {
+          "id": "p2",
+          "name": "静音メカニカルキーボード 茶軸",
+          "price": 18000,
+          "url": "https://example.com/item/1",
+          "bytes": "eyJuYW1lIjoi6Z2Z6Z+z44Oh44Kr44OL44Kr44Or44Kt44O844Oc44O844OJIOiMtui7uCIsInByaWNlIjoxODAwMCwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pdGVtLzEifQ=="
+        },
+        {
+          "id": "p3",
+          "name": "静音メカニカルキーボード 赤軸",
+          "price": 15800,
+          "url": "https://example.com/item/2",
+          "bytes": "eyJuYW1lIjoi6Z2Z6Z+z44Oh44Kr44OL44Kr44Or44Kt44O844Oc44O844OJIOi1pOi7uCIsInByaWNlIjoxNTgwMCwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pdGVtLzIifQ=="
+        }
+      ]
+    }
+  },
+  "components": {
+    "exact_dedupe": {
+      "implementation": "open-scraping.exact-duplicate-filter",
+      "contract": "open-scraping.exact-duplicate-filter/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    },
+    "quality_check": {
+      "implementation": "open-scraping.quality-filter",
+      "contract": "open-scraping.quality-filter/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "detect",
+      "component": "exact_dedupe",
+      "operation": "detect",
+      "inputs": {
+        "items": {
+          "$ref": "flow.inputs.records"
+        }
+      }
+    },
+    {
+      "id": "judge",
+      "component": "quality_check",
+      "operation": "judge",
+      "inputs": {
+        "items": {
+          "type": "open-scraping.quality-items/v1",
+          "value": [
+            { "id": "p1", "text": "静音メカニカルキーボード 茶軸" },
+            { "id": "p2", "text": "静音メカニカルキーボード 茶軸" },
+            { "id": "p3", "text": "静音メカニカルキーボード 赤軸" }
+          ]
+        },
+        "rules": {
+          "type": "open-scraping.quality-rules/v1",
+          "value": {
+            "minLength": 1,
+            "minReadableRatio": 0.9
+          }
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "deduped": {
+      "$ref": "nodes.detect.outputs.result"
+    },
+    "quality": {
+      "$ref": "nodes.judge.outputs.kept"
+    }
+  }
+}

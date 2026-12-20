@@ -1,7 +1,8 @@
 import process from "node:process";
 import { assessTextOrigin } from "./assess.mjs";
 
-const MAX_FRAME_BYTES = 1024 * 1024;
+// フレーム上限。共有 shim と同じ 4MiB（入力長の上限は assess 側で検査する）
+const MAX_FRAME_BYTES = 4 * 1024 * 1024;
 const MAX_HEADER_BYTES = 8192;
 let buffer = Buffer.alloc(0);
 let expectedBytes;

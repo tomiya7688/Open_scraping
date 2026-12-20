@@ -127,8 +127,14 @@ const SAMPLES = {
     ],
     options: {}
   },
+  "media-format-registry": {
+    candidate: { url: "https://example.com/video.mp4", mime: "video/mp4", extension: "mp4" }
+  },
   "media-manifest": {
     text: '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,RESOLUTION="1280x720"\nlow/index.m3u8\n'
+  },
+  "mp4-metadata": {
+    data_base64: "AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQ=="
   },
   "near-duplicate-filter": {
     items: [
@@ -166,6 +172,17 @@ const SAMPLES = {
   },
   "query-interpreter": {
     text: "cheap hotels in Tokyo"
+  },
+  "repeat-record-detector": {
+    tree: {
+      tag: "ul",
+      attrs: {},
+      children: [
+        { tag: "li", attrs: {}, children: [], text: "a" },
+        { tag: "li", attrs: {}, children: [], text: "b" }
+      ],
+      text: ""
+    }
   },
   "search-planner": {
     total: 10,
