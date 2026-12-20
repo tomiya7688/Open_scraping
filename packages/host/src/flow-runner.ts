@@ -2,7 +2,8 @@ import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ContractDiagnostic, TypedValue } from "@open-scraping/contracts";
 import { createFlowRun } from "@open-scraping/core";
-import type { FlowRunSnapshot } from "@open-scraping/core";
+import type { FlowInvoker, FlowRunSnapshot, SharedScheduler } from "@open-scraping/core";
+import type { OperationCancel, OperationRequest, OperationResult } from "@open-scraping/contracts";
 import { ComponentWorkerHost } from "./component-host.js";
 import type { ComponentWorkerHostOptions, HostOperationEvent } from "./component-host.js";
 import { ComponentRegistry } from "./registry.js";
@@ -16,6 +17,8 @@ export interface RunFlowOptions {
   inputs?: Record<string, TypedValue>;
   /** 共有する registry。省略時は実行ごとに新規作成する */
   registry?: ComponentRegistry;
+  /** 共有スケジューラ。渡すと resource_keys を持つノードの実行前にリースを取る */
+  scheduler?: SharedScheduler;
 }
 
 export type RunFlowStage = "register" | "resolve" | "inputs" | "plan" | "execute";
@@ -79,6 +82,98 @@ function injectInputs(
 
 /**
  * {
+ *   "責務": "ノードの resource_keys に基づき、実行前に共有スケジューラのリースを取る invoker の包み",
+ *   "処理": "invoke で resource_keys があれば acquire し、完了（成功・失敗・例外）で必ず release する。acquire の拒否・取消は例外として投げ、ノードを failed にさせる。cancel は待機中の要求も取り消して内側へ渡す",
+ *   "フィールド": { "inner": "実際に部品を呼ぶ invoker", "scheduler": "共有スケジューラ", "keysByNode": "ノードID→resource_keys" },
+ *   "補足": "resource_keys が無いノードは内側へそのまま委譲する。request_id は run_id とノードIDから作る"
+ * }
+ */
+class SchedulingInvoker implements FlowInvoker {
+  readonly #inner: FlowInvoker;
+  readonly #scheduler: SharedScheduler;
+  readonly #keysByNode: ReadonlyMap<string, string[]>;
+  readonly #pendingByOperation = new Map<string, string>();
+
+  constructor(inner: FlowInvoker, scheduler: SharedScheduler, keysByNode: ReadonlyMap<string, string[]>) {
+    this.#inner = inner;
+    this.#scheduler = scheduler;
+    this.#keysByNode = keysByNode;
+  }
+
+  /**
+   * {
+   *   "責務": "ノードを実行する直前にリースを取り、終了時に解放する",
+   *   "処理": "resource_keys が無ければ委譲のみ。あれば acquire し、try/finally で release する",
+   *   "引数": { "request": "操作要求" },
+   *   "戻り値": "内側の invoker の結果",
+   *   "エラー": "acquire が拒否・取消されたらその例外をそのまま投げる"
+   * }
+   */
+  async invoke(request: OperationRequest): Promise<OperationResult> {
+    const keys = request.node_id === undefined ? undefined : this.#keysByNode.get(request.node_id);
+    if (keys === undefined || keys.length === 0) return this.#inner.invoke(request);
+    const requestId = schedulerRequestId(request);
+    this.#pendingByOperation.set(request.operation_id, requestId);
+    let lease;
+    try {
+      lease = await this.#scheduler.acquire({ request_id: requestId, resource_keys: keys });
+    } finally {
+      this.#pendingByOperation.delete(request.operation_id);
+    }
+    try {
+      return await this.#inner.invoke(request);
+    } finally {
+      lease.release();
+    }
+  }
+
+  /**
+   * {
+   *   "責務": "取消を待機中のリース要求と内側の invoker へ伝える",
+   *   "引数": { "request": "取消要求" },
+   *   "戻り値": "内側の cancel の完了"
+   * }
+   */
+  async cancel(request: OperationCancel): Promise<void> {
+    const requestId = this.#pendingByOperation.get(request.operation_id);
+    if (requestId !== undefined) this.#scheduler.cancel(requestId, "operation cancelled");
+    await this.#inner.cancel(request);
+  }
+}
+
+/**
+ * {
+ *   "責務": "スケジューラ要求IDを作る",
+ *   "処理": "run_id とノードIDを連結する",
+ *   "引数": { "request": "操作要求" },
+ *   "戻り値": "run_id とノードIDから決まる一意な文字列"
+ * }
+ */
+function schedulerRequestId(request: OperationRequest): string {
+  return `${request.run_id ?? ""}:${request.node_id ?? ""}`;
+}
+
+/**
+ * {
+ *   "責務": "フロー定義から resource_keys を持つノードの対応表を作る",
+ *   "引数": { "flowJson": "フロー定義" },
+ *   "戻り値": "ノードID→resource_keys（空でないものだけ）"
+ * }
+ */
+function collectResourceKeys(flowJson: unknown): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  const nodes = (flowJson as { nodes?: unknown } | null)?.nodes;
+  if (!Array.isArray(nodes)) return map;
+  for (const node of nodes as Array<{ id?: unknown; resource_keys?: unknown }>) {
+    if (typeof node?.id === "string" && Array.isArray(node.resource_keys) && node.resource_keys.length > 0) {
+      map.set(node.id, node.resource_keys as string[]);
+    }
+  }
+  return map;
+}
+
+/**
+ * {
  *   "責務": "フロー定義から内製部品を実際にワーカー起動して実行する入口",
  *   "処理": "manifest を登録、フローの部品束縛を解決、実行用invokerを作成、フロー実行を開始し、終了後にinvokerを停止する。失敗は例外にせず値で返す",
  *   "引数": { "flowJson": "フロー定義(FlowConfig)", "options": "manifest_paths(登録する部品)、run_id、host_options(ホスト設定)、on_event(イベント通知)" },
@@ -131,7 +226,12 @@ export async function runFlow(
   });
 
   try {
-    const run = createFlowRun(flowJson, invoker, { run_id: options.run_id });
+    const keysByNode = options.scheduler === undefined ? new Map<string, string[]>() : collectResourceKeys(flowJson);
+    const flowInvoker: FlowInvoker =
+      options.scheduler !== undefined && keysByNode.size > 0
+        ? new SchedulingInvoker(invoker, options.scheduler, keysByNode)
+        : invoker;
+    const run = createFlowRun(flowJson, flowInvoker, { run_id: options.run_id });
     if (!run.ok) {
       return {
         ok: false,
