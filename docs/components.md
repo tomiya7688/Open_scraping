@@ -234,7 +234,19 @@
 | ExecutionJournal の永続化（core） | #10 | JSON Lines への直列化と復元を追加する。切れた最終行は捨てて `truncated` を返し、途中の破損行は `corrupt_line` で拒否する | ファイル入出力と世代管理は未実装 |
 
 残っている事項は次のとおりです。
-- 商品比較フロー例（#41）は、record-projector を挟む形にまだ更新していません。フロー入力と部品の型が合わないため、方針の決定が必要です。
+- 商品比較フロー例（#41）は第17節で直列接続しました。
 - TLS の接続時検証（SNI・ホスト名照合）と、ジャーナルのファイル入出力は未実装です。
 - Issue はいずれも Refs のみで、閉じていません。
 - 独立レビュー（cloud-review）は未実施です。
+
+## 17. 商品比較フローの直列接続（flow-item-bridge）
+
+商品比較フロー例（#41）の2段が型の不一致で接続できなかったため、変換部品 `flow-item-bridge` を追加し、既存部品は変更せずに直列にしました。
+
+| 不一致 | 解消方法 |
+|---|---|
+| フロー入力（byte-items/v1）と record-projector の records（record-items/v1） | `bytes_to_records` が bytes を JSON として復号し、id 付きの項目にする |
+| detect の出力 result（exact-duplicate-result/v1）と ids（record-ids/v1） | `extract_kept_ids` が `kept` の ID 配列を取り出す |
+| selected（record-items/v1）と judge の items（quality-items/v1） | `records_to_quality_items` が id を保ち、`text`（無ければ `name`）を text にする |
+
+接続順は detect、extract_kept_ids、bytes_to_records、project_records、records_to_quality_items、judge です。例は `docs/examples/product-compare-flow.json`、試験は `packages/host/test/product-compare-flow.test.mjs` です。純粋関数のみで、ネットワークとファイル書込みは行いません。

@@ -195,6 +195,9 @@ const SAMPLES = {
   "query-interpreter": {
     text: "cheap hotels in Tokyo"
   },
+  "flow-item-bridge": {
+    items: [{ id: "a", bytes: "eyJuYW1lIjoieCJ9" }]
+  },
   "record-projector": {
     records: [{ id: "a", name: "x" }],
     ids: ["a"]
