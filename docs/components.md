@@ -361,3 +361,19 @@
 残っている事項は次のとおりです。
 - max_memory_bytes による、メモリ上限の実施は未実装です。
 - Issue #85 は Refs のみで、閉じていません。
+
+## 26. 第14回の実装（段ごとの実メモリの判定の部品）
+
+第14回では、`max_memory_bytes` を実行時に効かせるための2つの部品を追加しました（Issue #85）。どちらも単独で、フロー実行にはまだ接続していません。
+
+| 部品 | 場所 | 役割 |
+| --- | --- | --- |
+| 段の実メモリの判定 | `packages/core/src/stage-memory.ts` の `evaluateStageMemory` | 測定値と上限を比べ、上限を超えた段を返す。I/O はしない。入力が不正なら例外を投げる |
+| 実メモリの取得 | `packages/host/src/rss-sampler.ts` の `sampleProcessRss` | 指定した pid の常駐メモリを返す。Linux は `/proc/<pid>/status`、Windows は PowerShell の WorkingSet64。取れない場合は null |
+
+判断の理由: 見積もりの書き込みを利用者に求める方式は、見積もりが外れると効かないため採りませんでした。実測の方式を採ります。
+
+未実装（次の作業）:
+- 段ごとに担当の worker の pid を集め、一定間隔で `sampleProcessRss` を呼び、`evaluateStageMemory` で判定する。超過時は実行中のノードを failed にする。
+- Windows の測定は実機で未確認です。CI の Windows 環境で試験を通してから、段の判定に入れます。
+- Issue #85 は Refs のみで、閉じていません。
