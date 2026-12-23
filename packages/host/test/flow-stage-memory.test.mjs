@@ -81,11 +81,12 @@ test("stage_memory 未指定なら従来どおり成功する", async () => {
     });
     assert.equal(result.ok, true, JSON.stringify(result));
   } finally {
-    await rm(slow.dir, { recursive: true, force: true });
+    // Windows では子プロセスがディレクトリを掴むため EBUSY になる。再試行して回避する
+    await rm(slow.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
-test("上限 1 バイトの段は Linux では stage_memory_exceeded で failed になる", async () => {
+test("上限 1 バイトの段は Linux では stage_memory_exceeded で failed になる", { skip: process.platform !== "linux" }, async () => {
   const slow = await makeSlowComponent();
   const before = activeIntervals();
   try {
@@ -94,19 +95,14 @@ test("上限 1 バイトの段は Linux では stage_memory_exceeded で failed 
       run_id: "m-exceeded",
       stage_memory: { limits: [{ stage: "fetch", max_memory_bytes: 1 }], interval_ms: 20 }
     });
-    if (process.platform === "linux") {
-      assert.equal(result.ok, false, JSON.stringify(result));
-      assert.equal(result.stage, "execute");
-      assert.match(result.reason, /stage_memory_exceeded: stage fetch/);
-      assert.equal(result.snapshot.nodes.n1.status, "failed");
-    } else {
-      // Linux 以外では RSS が取れないため超過しない
-      assert.equal(result.ok, true, JSON.stringify(result));
-    }
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.equal(result.stage, "execute");
+    assert.match(result.reason, /stage_memory_exceeded: stage fetch/);
+    assert.equal(result.snapshot.nodes.n1.status, "failed");
     // 実行後に監視のタイマーが残っていない
     assert.ok(activeIntervals() <= before, "監視のタイマーが残っている");
   } finally {
-    await rm(slow.dir, { recursive: true, force: true });
+    await rm(slow.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -120,7 +116,7 @@ test("上限が十分大きければ成功する", async () => {
     });
     assert.equal(result.ok, true, JSON.stringify(result));
   } finally {
-    await rm(slow.dir, { recursive: true, force: true });
+    await rm(slow.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
