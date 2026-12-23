@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.mhtml-reader",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.mhtml-reader/v1",
+      "capabilities": [
+        "mhtml_reading"
+      ],
+      "operations": [
+        {
+          "name": "read_mhtml",
+          "inputs": {
+            "text": {
+              "type": "open-scraping.mhtml-text/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "parts": {
+              "type": "open-scraping.mhtml-parts/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

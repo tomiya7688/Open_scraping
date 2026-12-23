@@ -28,16 +28,49 @@ export class ComponentWorkerHost {
     this.#options = options;
   }
 
+  readonly #invokers = new Set<WeakRef<RunComponentInvoker>>();
+
+  /**
+   * {
+   *   "責務": "実行単位の invoker を作る",
+   *   "処理": "RunComponentInvoker を作り、pidOfOperation で引けるよう弱参照で記録する",
+   *   "引数": { "snapshot": "部品束縛の固定表", "options": "実行単位の設定" },
+   *   "戻り値": "作成した RunComponentInvoker"
+   * }
+   */
   createRunInvoker(
     snapshot: ComponentBindingSnapshot,
     options: RunInvokerOptions
   ): RunComponentInvoker {
-    return new RunComponentInvoker(
+    const invoker = new RunComponentInvoker(
       this.#registry,
       snapshot,
       options,
       this.#options
     );
+    this.#invokers.add(new WeakRef(invoker));
+    return invoker;
+  }
+
+  /**
+   * {
+   *   "責務": "実行中の操作を担当する worker の pid を返す",
+   *   "処理": "記録した invoker を順に調べ、operation_id が実行中ならその session.pid を返す。回収済みの弱参照は捨てる",
+   *   "引数": { "operation_id": "操作ID" },
+   *   "戻り値": "pid。実行中でない、または pid が取れない場合は undefined"
+   * }
+   */
+  pidOfOperation(operation_id: string): number | undefined {
+    for (const ref of this.#invokers) {
+      const invoker = ref.deref();
+      if (invoker === undefined) {
+        this.#invokers.delete(ref);
+        continue;
+      }
+      const pid = invoker.pidOfOperation(operation_id);
+      if (pid !== undefined) return pid;
+    }
+    return undefined;
   }
 }
 
@@ -100,6 +133,21 @@ export class RunComponentInvoker implements FlowInvoker {
         );
       }
     }
+  }
+
+  /**
+   * {
+   *   "責務": "実行中の操作を担当する worker の pid を返す",
+   *   "処理": "#active から operation_id の操作を引き、session.pid を返す",
+   *   "引数": { "operation_id": "操作ID" },
+   *   "戻り値": "pid。実行中でない、または pid が取れない場合は undefined"
+   * }
+   */
+  pidOfOperation(operation_id: string): number | undefined {
+    const active = this.#active.get(operation_id);
+    if (active === undefined) return undefined;
+    // session は openWorkerSession が返した読み取り専用の pid を持つ
+    return (active.session as WorkerSession & { readonly pid?: number | undefined }).pid;
   }
 
   async shutdown(): Promise<void> {

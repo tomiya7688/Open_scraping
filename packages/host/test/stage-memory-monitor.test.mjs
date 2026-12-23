@@ -3,9 +3,6 @@ import test from "node:test";
 
 import { StageMemoryMonitor } from "../dist/stage-memory-monitor.js";
 
-// Linux 以外では RSS が取れないため、通知が無いことを確認する
-const measuresRss = process.platform === "linux";
-
 /*
 {
   "責務": "条件が成立するか、タイムアウトまで短い間隔で待つ",
@@ -38,7 +35,8 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test("自分自身の pid を 1 バイト上限で監視すると、Linux では onExceeded が呼ばれる", async () => {
+// RSS の超過は Linux 限定で確認する（他OSでは期待値を分けず、試験自体を skip する）
+test("自分自身の pid を 1 バイト上限で監視すると、Linux では onExceeded が呼ばれる", { skip: process.platform !== "linux" }, async () => {
   const calls = [];
   const monitor = new StageMemoryMonitor({
     limits: [{ stage: "Fetch", max_memory_bytes: 1 }],
@@ -51,15 +49,11 @@ test("自分自身の pid を 1 バイト上限で監視すると、Linux では
   await waitUntil(() => calls.length > 0, 2000);
   monitor.stop();
 
-  if (measuresRss) {
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].ok, false);
-    assert.equal(calls[0].exceeded[0].stage, "Fetch");
-    assert.equal(calls[0].exceeded[0].max_memory_bytes, 1);
-    assert.ok(calls[0].exceeded[0].rss_bytes > 1);
-  } else {
-    assert.equal(calls.length, 0);
-  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].ok, false);
+  assert.equal(calls[0].exceeded[0].stage, "Fetch");
+  assert.equal(calls[0].exceeded[0].max_memory_bytes, 1);
+  assert.ok(calls[0].exceeded[0].rss_bytes > 1);
 });
 
 test("上限を非常に大きくすると onExceeded は呼ばれない", async () => {
@@ -130,7 +124,8 @@ test("測れない pid（存在しない大きな値）だけなら onExceeded �
   assert.equal(errors.length, 0);
 });
 
-test("pidsOf が例外を投げても onError に渡し、次の周期で監視を続ける", async () => {
+// RSS の超過は Linux 限定で確認する（他OSでは試験自体を skip する）
+test("pidsOf が例外を投げても onError に渡し、次の周期で監視を続ける", { skip: process.platform !== "linux" }, async () => {
   const calls = [];
   const errors = [];
   let attempts = 0;
@@ -152,9 +147,8 @@ test("pidsOf が例外を投げても onError に渡し、次の周期で監視�
 
   assert.equal(errors.length, 1);
   assert.ok(attempts >= 2);
-  if (measuresRss) {
-    assert.equal(calls.length, 1);
-  }
+  // 復旧後の周期で超過が通知されることを確認する
+  assert.equal(calls.length, 1);
 });
 
 test("不正な intervalMs と limits はコンストラクタで例外になる", () => {

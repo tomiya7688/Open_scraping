@@ -393,3 +393,29 @@
 - フロー実行（`runFlow`）への接続。段と pid の対応を、実行中のノードから得る必要があります。超過時は実行中のノードを failed にします。
 - Linux 以外の OS では RSS が取れないため、通知の動作は Linux でのみ確かめています（Windows は CI で結果を見ます）。
 - Issue #85 は Refs のみで、閉じていません。
+
+## 28. 第16回の実装（8件並列の追加部品と不具合の修正）
+
+第16回では、残りの Issue から8件を並列で進めました。部品は純粋関数で、ネットワーク接続やファイル書込みはしません。
+
+| 対象 | 内容 |
+| --- | --- |
+| websocket-frame-decoder（#58） | RFC 6455 のフレームを解析する。予約済みのオペコードと不正な UTF-8 は拒否する |
+| microdata-extractor（#47） | itemscope・itemprop を読み、入れ子の item を別に扱う。結果は1000件で打ち切る |
+| mhtml-reader（#68） | multipart/related の MHTML を読む。テキストは復号し、バイナリは base64 のまま返す |
+| hls-playlist-parser（#65） | マスター・メディアのプレイリストを読む。鍵つき（DRM など）は PROTECTED で拒否する |
+| msgpack-decoder（#61） | MessagePack を復号する。ext 型は拒否し、深さは64まで |
+| 段の実メモリの判定の試験（#85） | 疎配列・NaN・__proto__ などの入力を試す。疎配列は TypeError で止める |
+| WaitingBoundedQueue の負荷試験（#85） | 10000件の並列な投入・取り出しで、容量・FIFO・件数を確かめる |
+| 通信先の判定の試験（#82、#86） | IPv4 互換・SIIT・6to4 の埋め込み IPv4 を、埋め込まれた IPv4 で判定する |
+
+不具合の修正:
+- IPv6 に埋め込まれた IPv4 を公開アドレスと誤判定していた件を直しました（`::127.0.0.1`、`::ffff:0:127.0.0.1`、`2002:7f00:1::`）。SSRF の防御に関わります（Issue #82）。
+- 疎配列の samples・limits を黙って判定していた件を直しました。TypeError で止めます（Issue #85）。
+
+`npm run test:components` は、各部品の `test/*.test.mjs` も実行するようにしました。以前は部品の個別テストが自動の検査に入っていませんでした。
+
+未実施・制限:
+- 対応する Issue（#47、#58、#61、#65、#68、#82、#85、#86）は Refs のみで、閉じていません。
+- 部品は部品一覧（components/README.md）への登録をしていません。
+- 独立レビュー（cloud-review）は未実施です。
