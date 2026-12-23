@@ -419,3 +419,20 @@
 - 対応する Issue（#47、#58、#61、#65、#68、#82、#85、#86）は Refs のみで、閉じていません。
 - 部品は部品一覧（components/README.md）への登録をしていません。
 - 独立レビュー（cloud-review）は未実施です。
+
+## 29. 第17回の実装（許可判定つきの検証済み TLS 接続）
+
+第17回では、接続先の解決・許可判定と、証明書のホスト名照合つきの TLS 接続を組み合わせた `connectVerifiedTarget` を追加しました（Issue #82）。これで、判定・解決・接続の経路を1つの関数で通せます。
+
+| 対象 | 内容 |
+| --- | --- |
+| connectVerifiedTarget | resolveEligibleAddresses で許可された候補を得て、候補ごとに connectVerifiedTls で接続する。最初に成功した socket を返す |
+
+設計上の判断:
+- connectTarget は TCP を先に開くため、TLS 用には使わない（二重接続になる）。
+- 失敗した候補の理由は connectVerifiedTls が文字列で返すため、reason は一律 `tls_failed` とし、元の理由を detail に入れる。
+
+未実施・制限:
+- 実フロー（runFlow）の経路への接続は未実装です。部品はまだ、この関数を呼ばない。
+- 接続先ごとの期限付き許可（#82 の別の項目）との統合は未実装です。
+- Issue #82 は Refs のみで、閉じていません。

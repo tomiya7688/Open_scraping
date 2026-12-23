@@ -12,3 +12,4 @@ export * from "./tls-policy.js";
 export * from "./tls-peer.js";
 export * from "./journal-file.js";
 export * from "./tls-connect.js";
+export * from "./verified-egress.js";
