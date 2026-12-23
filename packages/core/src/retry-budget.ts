@@ -1,3 +1,5 @@
+import type { JournalEvent } from "./execution-journal.js";
+
 /*
 {
   "責務": "再開時に引き継ぐ試行記録の結果種別を表す",
@@ -137,4 +139,64 @@ export function mayRetryAfterResume(state: RetryBudgetState, maxAttempts: number
     return false;
   }
   return true;
+}
+
+/*
+{
+  "責務": "ジャーナルから再試行の試行記録を再構成する",
+  "処理": "入力を検証し、node_id ごとに seq の昇順で読む。started を1回の試行として数え（attempt は1始まり）、直後の同じ node_id の completed は succeeded、failed は failed とする。結果が来ないまま次の started に進んだ試行、または入力の終わりまで結果が無い試行は requested とする。completed と failed は対応する started の outcome を決めるためだけに使い、単独の記録は作らない。I/O と時刻取得は行わない",
+  "引数": "events: ジャーナルイベントの配列（読み取り専用）",
+  "戻り値": "started の seq の昇順に並んだ RetryAttemptRecord の配列。events が空なら空配列",
+  "エラー": "events が配列でない場合、要素がオブジェクトでない場合、要素の kind が started・completed・failed 以外の場合は TypeError を投げる",
+  "補足": "parseJournal で kind は検査済みだが、ここでも念のため検査する。key は node_id をそのまま使う"
+}
+*/
+export function retryRecordsFromJournal(events: readonly JournalEvent[]): RetryAttemptRecord[] {
+  if (!Array.isArray(events)) {
+    throw new TypeError("events: 配列が必要です");
+  }
+
+  // 不正な要素を無視しないため、読み取る前に全要素の種類を検査する
+  for (let i = 0; i < events.length; i++) {
+    const item: unknown = events[i];
+    if (typeof item !== "object" || item === null) {
+      throw new TypeError(`events[${i}]: オブジェクトが必要です`);
+    }
+    const kind = (item as { kind?: unknown }).kind;
+    if (kind !== "started" && kind !== "completed" && kind !== "failed") {
+      throw new TypeError(`events[${i}].kind: started・completed・failed のいずれかが必要です`);
+    }
+  }
+
+  // node_id ごとに seq の昇順で読むため、入力の順序に依らず並べ替えた複製を使う
+  const ordered = [...events].sort((a, b) => a.seq - b.seq);
+
+  // node_id ごとの開始回数と、結果を待っている試行を保持する
+  const startedCount = new Map<string, number>();
+  const awaiting = new Map<string, RetryAttemptRecord>();
+  // ordered が seq 昇順なので、追加順がそのまま started の seq 順の出力順になる
+  const records: RetryAttemptRecord[] = [];
+
+  for (const event of ordered) {
+    const id = event.node_id;
+    if (event.kind === "started") {
+      // 前の試行に結果が来ないまま開始が続いた場合、前の試行は requested のまま残す
+      const attempt = (startedCount.get(id) ?? 0) + 1;
+      startedCount.set(id, attempt);
+      const record: RetryAttemptRecord = { key: id, attempt, at: event.at, outcome: "requested" };
+      records.push(record);
+      awaiting.set(id, record);
+      continue;
+    }
+
+    // completed と failed は、待機中の試行の結果を決めるためだけに使う（単独の記録は作らない）
+    const pending = awaiting.get(id);
+    if (pending === undefined) {
+      continue;
+    }
+    pending.outcome = event.kind === "completed" ? "succeeded" : "failed";
+    awaiting.delete(id);
+  }
+
+  return records;
 }
