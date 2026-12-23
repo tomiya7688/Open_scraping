@@ -67,6 +67,25 @@ function readBytes(value: unknown, where: string): number {
 
 /*
 {
+  "責務": "配列に穴（存在しないインデックス）が無いことを確認する",
+  "処理": "0 から length-1 までの各インデックスについて存在を確認し、穴が1つでもあれば TypeError を投げる。要素の中身は読まない",
+  "引数": "value: 検査対象の配列 / where: エラー表示用の場所名（例: samples）",
+  "戻り値": "なし（穴が無ければ何もしない）",
+  "エラー": "穴がある場合 TypeError を投げる",
+  "補足": "forEach は穴を読み飛ばすため、要素を読む前にこの検査で止める"
+}
+*/
+function assertNoHoles(value: unknown[], where: string): void {
+  // 穴の有無だけを見る（要素の値は読まない）
+  for (let i = 0; i < value.length; i++) {
+    if (!(i in value)) {
+      throw new TypeError(`${where}[${i}]: 穴のない配列が必要です`);
+    }
+  }
+}
+
+/*
+{
   "責務": "段ごとの実メモリを上限と照合し、超過した段を返す",
   "処理": "samples と limits が配列であることと各要素を検証する（段名は空でない文字列、段名の重複なし、数値は0以上の有限数）。次に limits にある段だけを対象に、測定値が上限を超えた段（rss_bytes > max_memory_bytes）を集める。samples に無い段は超過扱いにしない。I/O は行わない",
   "引数": "samples: 段ごとの測定値の配列 / limits: 段ごとのメモリ上限の配列",
@@ -85,6 +104,9 @@ export function evaluateStageMemory(
   if (!Array.isArray(limits)) {
     throw new TypeError("limits: 配列が必要です");
   }
+  // 要素を読む前に穴あき配列を弾く（forEach は穴を読み飛ばすため）
+  assertNoHoles(samples, "samples");
+  assertNoHoles(limits, "limits");
 
   // 測定値を段名で引けるように整理し、重複と不正値を弾く
   const rssByStage = new Map<string, number>();

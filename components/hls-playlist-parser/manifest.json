@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.hls-playlist-parser",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.hls-playlist-parser/v1",
+      "capabilities": [
+        "hls_playlist_parsing"
+      ],
+      "operations": [
+        {
+          "name": "parse_hls",
+          "inputs": {
+            "text": {
+              "type": "open-scraping.hls-text/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "variants": {
+              "type": "open-scraping.hls-variants/v1",
+              "required": false
+            },
+            "segments": {
+              "type": "open-scraping.hls-segments/v1",
+              "required": false
+            },
+            "target_duration": {
+              "type": "open-scraping.hls-target-duration/v1",
+              "required": false
+            },
+            "endlist": {
+              "type": "open-scraping.hls-endlist/v1",
+              "required": false
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

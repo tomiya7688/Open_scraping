@@ -7,6 +7,8 @@ import type { OperationCancel, OperationRequest, OperationResult } from "@open-s
 import { ComponentWorkerHost } from "./component-host.js";
 import type { ComponentWorkerHostOptions, HostOperationEvent } from "./component-host.js";
 import { ComponentRegistry } from "./registry.js";
+import { StageMemoryMonitor } from "./stage-memory-monitor.js";
+import type { StageMemoryLimit } from "@open-scraping/core";
 
 export interface RunFlowOptions {
   manifest_paths: readonly string[];
@@ -26,6 +28,23 @@ export interface RunFlowOptions {
   stage_capacity?: Record<string, StageCapacitySetting>;
   /** 段の待機に使う時計。省略時は実時間。試験用 */
   stage_wait_clock?: WaitClock;
+  /**
+   * 段ごとのメモリ上限の監視。指定すると実行中、段の worker の RSS 合計を interval_ms ごとに測り、
+   * 上限を超えた段で実行中のノードを stage_memory_exceeded で failed にする
+   */
+  stage_memory?: StageMemorySetting;
+}
+
+/*
+{
+  "責務": "段メモリ監視の設定を表す",
+  "フィールド": "limits: 段ごとの上限 / interval_ms: 測定間隔(ms、10 以上) / pid_of: 操作ID→worker の pid（省略時は runFlow 内のホストの pidOfOperation）"
+}
+*/
+export interface StageMemorySetting {
+  limits: StageMemoryLimit[];
+  interval_ms: number;
+  pid_of?: (operation_id: string) => number | undefined;
 }
 
 export interface StageCapacitySetting {
@@ -229,6 +248,109 @@ class StageCapacityInvoker implements FlowInvoker {
 
 /**
  * {
+ *   "責務": "段ごとに実行中の操作を追跡し、メモリ超過した段の操作を取り消して failed にする invoker の包み",
+ *   "処理": "stage を持つノードの invoke 前に操作を登録し、終了で解除する。超過通知で該当段の操作に印を付けて内側へ取消を送り、終了時に印があれば stage_memory_exceeded の例外を投げる",
+ *   "フィールド": { "inner": "内側の invoker", "stageByNode": "ノードID→段名", "running": "操作ID→段名（実行中）", "exceeded": "操作ID→失敗理由（超過で取り消した操作）" },
+ *   "補足": "stage が無いノードは委譲のみ"
+ * }
+ */
+class StageMemoryInvoker implements FlowInvoker {
+  readonly #inner: FlowInvoker;
+  readonly #stageByNode: ReadonlyMap<string, string>;
+  readonly #running = new Map<string, string>();
+  readonly #exceeded = new Map<string, string>();
+
+  constructor(inner: FlowInvoker, stageByNode: ReadonlyMap<string, string>) {
+    this.#inner = inner;
+    this.#stageByNode = stageByNode;
+  }
+
+  /**
+   * {
+   *   "責務": "実行中の操作を登録してノードを実行し、超過で取り消された操作は失敗にする",
+   *   "引数": { "request": "操作要求" },
+   *   "戻り値": "内側の invoker の結果",
+   *   "エラー": "実行中に段が超過したら stage_memory_exceeded を含む Error を投げる"
+   * }
+   */
+  async invoke(request: OperationRequest): Promise<OperationResult> {
+    const stage = request.node_id === undefined ? undefined : this.#stageByNode.get(request.node_id);
+    if (stage === undefined) return this.#inner.invoke(request);
+    this.#running.set(request.operation_id, stage);
+    let outcome: OperationResult;
+    try {
+      outcome = await this.#inner.invoke(request);
+    } catch (error) {
+      // 超過で取り消した操作は、内側の例外より超過の理由を優先する
+      const reason = this.#exceeded.get(request.operation_id);
+      if (reason !== undefined) throw new Error(reason);
+      throw error;
+    } finally {
+      this.#running.delete(request.operation_id);
+    }
+    const reason = this.#exceeded.get(request.operation_id);
+    if (reason !== undefined) {
+      this.#exceeded.delete(request.operation_id);
+      throw new Error(reason);
+    }
+    return outcome;
+  }
+
+  /**
+   * {
+   *   "責務": "取消を内側の invoker へ渡す",
+   *   "引数": { "request": "取消要求" },
+   *   "戻り値": "内側の cancel の完了"
+   * }
+   */
+  async cancel(request: OperationCancel): Promise<void> {
+    await this.#inner.cancel(request);
+  }
+
+  /**
+   * {
+   *   "責務": "実行中の操作ごとの段と worker の pid を返す",
+   *   "引数": { "pidOf": "操作ID→pid" },
+   *   "戻り値": "{ stage, pid } の配列（pid が取れない操作は除く）"
+   * }
+   */
+  pids(pidOf: (operation_id: string) => number | undefined): Array<{ stage: string; pid: number }> {
+    const entries: Array<{ stage: string; pid: number }> = [];
+    for (const [operationId, stage] of this.#running) {
+      const pid = pidOf(operationId);
+      if (pid !== undefined) entries.push({ stage, pid });
+    }
+    return entries;
+  }
+
+  /**
+   * {
+   *   "責務": "超過した段で実行中の操作を取り消す",
+   *   "処理": "該当段の未処理の操作に失敗理由を記録し、既存の取消経路（内側の cancel）へ取消要求を送る",
+   *   "引数": { "stages": "超過した段名の一覧" },
+   *   "戻り値": "なし",
+   *   "副作用": "worker へ取消を送る（猶予を過ぎれば host が worker を終了させる）"
+   * }
+   */
+  abortStages(stages: readonly string[]): void {
+    for (const [operationId, stage] of this.#running) {
+      if (!stages.includes(stage) || this.#exceeded.has(operationId)) continue;
+      const reason = `stage_memory_exceeded: stage ${stage}`;
+      this.#exceeded.set(operationId, reason);
+      const cancel: OperationCancel = {
+        schema_version: "0.1",
+        kind: "operation-cancel",
+        operation_id: operationId,
+        requested_at: new Date().toISOString(),
+        reason
+      };
+      void this.#inner.cancel(cancel).catch(() => undefined);
+    }
+  }
+}
+
+/**
+ * {
  *   "責務": "フロー定義から stage を持つノードの対応表を作る",
  *   "引数": { "flowJson": "フロー定義" },
  *   "戻り値": "ノードID→段名（空でない文字列のみ）"
@@ -290,7 +412,7 @@ function collectResourceKeys(flowJson: unknown): Map<string, string[]> {
  *   "引数": { "flowJson": "フロー定義(FlowConfig)", "options": "manifest_paths(登録する部品)、run_id、host_options(ホスト設定)、on_event(イベント通知)" },
  *   "戻り値": "成功/失敗が終端状態に達した実行は { ok:true, snapshot }。登録・解決・計画・実行のいずれかが失敗なら { ok:false, stage, reason, diagnostics, snapshot? }。フロー自体が failed/stopped の場合も ok:false で snapshot を付ける",
  *   "副作用": "ワーカープロセスを起動する",
- *   "補足": "options.inputs の値でフローの inputs を置換（元の flowJson は変更しない）。未知の名前・型不一致は stage inputs の失敗値。実行中は markRunUsage で使用中部品を保護し、終了時に releaseRun する"
+ *   "補足": "options.inputs の値でフローの inputs を置換（元の flowJson は変更しない）。未知の名前・型不一致は stage inputs の失敗値。実行中は markRunUsage で使用中部品を保護し、終了時に releaseRun する。stage_memory を指定すると実行中だけ段メモリ監視を動かし、超過段のノードを stage_memory_exceeded で failed にする（終了時に必ず停止）"
  * }
  */
 export async function runFlow(
@@ -335,8 +457,27 @@ export async function runFlow(
     return { ok: false, stage: "plan", reason: stageError, diagnostics: [] };
   }
 
+  // 段メモリ監視は実行前に作って設定を検証する（不正なら plan の失敗）
+  let memoryInvoker: StageMemoryInvoker | undefined;
+  let pidOf: (operation_id: string) => number | undefined = () => undefined;
+  let monitor: StageMemoryMonitor | undefined;
+  if (options.stage_memory !== undefined) {
+    try {
+      monitor = new StageMemoryMonitor({
+        limits: options.stage_memory.limits,
+        intervalMs: options.stage_memory.interval_ms,
+        pidsOf: () => memoryInvoker?.pids(pidOf) ?? [],
+        onExceeded: (verdict) => memoryInvoker?.abortStages(verdict.exceeded.map((item) => item.stage))
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { ok: false, stage: "plan", reason: `stage_memory: ${message}`, diagnostics: [] };
+    }
+  }
+
   registry.markRunUsage(options.run_id, bindings.value);
   const host = new ComponentWorkerHost(registry, options.host_options ?? {});
+  pidOf = options.stage_memory?.pid_of ?? ((operation_id) => host.pidOfOperation(operation_id));
   const invoker = host.createRunInvoker(bindings.value, {
     run_id: options.run_id,
     ...(options.on_event === undefined ? {} : { on_event: options.on_event })
@@ -348,11 +489,19 @@ export async function runFlow(
       options.scheduler !== undefined && keysByNode.size > 0
         ? new SchedulingInvoker(invoker, options.scheduler, keysByNode)
         : invoker;
-    const stageByNode = options.stage_capacity === undefined ? new Map<string, string>() : collectStages(flowJson);
+    const stageByNode =
+      options.stage_capacity === undefined && options.stage_memory === undefined
+        ? new Map<string, string>()
+        : collectStages(flowJson);
+    // 段メモリの追跡は枠を取った後の実行だけを対象にするため、容量の包みより内側に置く
+    if (monitor !== undefined && stageByNode.size > 0) {
+      memoryInvoker = new StageMemoryInvoker(scheduled, stageByNode);
+    }
+    const tracked: FlowInvoker = memoryInvoker ?? scheduled;
     const flowInvoker: FlowInvoker =
       options.stage_capacity !== undefined && stageByNode.size > 0
-        ? new StageCapacityInvoker(scheduled, stageByNode, options.stage_capacity, options.stage_wait_clock)
-        : scheduled;
+        ? new StageCapacityInvoker(tracked, stageByNode, options.stage_capacity, options.stage_wait_clock)
+        : tracked;
     const run = createFlowRun(flowJson, flowInvoker, { run_id: options.run_id });
     if (!run.ok) {
       return {
@@ -363,6 +512,7 @@ export async function runFlow(
       };
     }
 
+    monitor?.start();
     const snapshot = await run.value.start();
     if (snapshot.status === "succeeded") return { ok: true, snapshot };
 
@@ -382,6 +532,8 @@ export async function runFlow(
       diagnostics: []
     };
   } finally {
+    // 成功・失敗・例外のどれでも監視を止める
+    monitor?.stop();
     registry.releaseRun(options.run_id);
     await invoker.shutdown();
   }

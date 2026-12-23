@@ -262,6 +262,21 @@ const SAMPLES = {
   "sse-parser": {
     text: "event: message\ndata: hello\n\n"
   },
+  "websocket-frame-decoder": {
+    bytes: "gQVoZWxsbw=="
+  },
+  "microdata-extractor": {
+    html: "<div itemscope itemtype=\"https://schema.org/Person\"><span itemprop=\"name\">Ada Lovelace</span></div>"
+  },
+  "mhtml-reader": {
+    text: "MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\nContent-Location: https://example.com/index.html\r\n\r\n<p>caf=C3=A9</p>\r\n--b--\r\n"
+  },
+  "hls-playlist-parser": {
+    text: "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXTINF:9.009,\nsegment0.ts\n#EXT-X-ENDLIST\n"
+  },
+  "msgpack-decoder": {
+    bytes: "gaFhAQ=="
+  },
   "table-normalizer": {
     rows: [
       ["name", "price"],

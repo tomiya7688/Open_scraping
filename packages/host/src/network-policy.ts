@@ -192,7 +192,7 @@ function classifyIpv4Int(value: number): AddressClassification {
 /*
 {
   "責務": "IPv4/IPv6アドレスが公開か非公開かを判定する（SSRF対策）",
-  "処理": "IPv4-mapped と NAT64 は埋め込みIPv4で判定する。不正な文字列は例外にせず invalid を返す",
+  "処理": "IPv4-mapped・IPv4-compatible・SIIT・NAT64・6to4 は埋め込みIPv4で判定する。不正な文字列は例外にせず invalid を返す",
   "引数": "address: アドレス文字列",
   "戻り値": "{ public, category }"
 }
@@ -203,17 +203,33 @@ export function classifyAddress(address: string): AddressClassification {
   const parsed = ipv6ToBytes(address);
   if (parsed === null) return { public: false, category: "invalid" };
   const b = parsed;
-  const embedded = (): number => ((b[12]! << 24) >>> 0) + (b[13]! << 16) + (b[14]! << 8) + b[15]!;
+  // 位置 i から4バイトを読み、埋め込みIPv4の32bit整数とする
+  const embeddedAt = (i: number): number => ((b[i]! << 24) >>> 0) + (b[i + 1]! << 16) + (b[i + 2]! << 8) + b[i + 3]!;
   const zeroPrefix = (n: number): boolean => b.slice(0, n).every((x) => x === 0);
   if (zeroPrefix(15) && b[15]! === 0) return { public: false, category: "unspecified" };
   if (zeroPrefix(15) && b[15]! === 1) return { public: false, category: "loopback" };
   if (zeroPrefix(10) && b[10]! === 0xff && b[11]! === 0xff) {
-    const r = classifyIpv4Int(embedded());
+    const r = classifyIpv4Int(embeddedAt(12));
     return { public: r.public, category: `ipv4-mapped:${r.category}` };
   }
+  // IPv4互換 ::/96（::1 と :: は上で判定済み）。末尾4バイトのIPv4で判定する
+  if (zeroPrefix(12)) {
+    const r = classifyIpv4Int(embeddedAt(12));
+    return { public: r.public, category: `ipv4-compatible:${r.category}` };
+  }
+  // SIIT 表記 ::ffff:0:0/96。末尾4バイトのIPv4で判定する
+  if (zeroPrefix(8) && b[8]! === 0xff && b[9]! === 0xff && b[10]! === 0 && b[11]! === 0) {
+    const r = classifyIpv4Int(embeddedAt(12));
+    return { public: r.public, category: `ipv4-siit:${r.category}` };
+  }
   if (b[0]! === 0x00 && b[1]! === 0x64 && b[2]! === 0xff && b[3]! === 0x9b && b.slice(4, 12).every((x) => x === 0)) {
-    const r = classifyIpv4Int(embedded());
+    const r = classifyIpv4Int(embeddedAt(12));
     return { public: r.public, category: `nat64:${r.category}` };
+  }
+  // 6to4 2002::/16。2番目と3番目のブロック（バイト2〜5）のIPv4で判定する
+  if (b[0]! === 0x20 && b[1]! === 0x02) {
+    const r = classifyIpv4Int(embeddedAt(2));
+    return { public: r.public, category: `6to4:${r.category}` };
   }
   if ((b[0]! & 0xfe) === 0xfc) return { public: false, category: "unique-local" };
   if (b[0]! === 0xfe && (b[1]! & 0xc0) === 0x80) return { public: false, category: "link-local" };
