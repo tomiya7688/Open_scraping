@@ -31,12 +31,15 @@ Protobuf の wire format と、最小限の CBOR を復号する部品です。I
 - 文字列は `{ type: "text", value }`（厳密な UTF-8）
 - 配列は `{ type: "array", items }`
 - マップは `{ type: "map", entries: [{ key, value }] }`（キーは任意の型を取れます）
+- 浮動小数（半精度・単精度・倍精度）は `{ type: "float", value }`。`value` は number です。NaN と Infinity も number のまま返しますが、JSON にすると `null` になります。
+- 不定長の文字列・配列・マップ（追加情報 31、終端 0xff）は、定長の項目と同じ形に畳んで返します。不定長の文字列は断片ごとに厳密な UTF-8 として検査します。
 
 1 項目の後に余りのバイトがあれば `trailing_bytes` で失敗します。
 
 ## 制限
 
-- Protobuf の group（wire type 3・4）、CBOR のタグ（major 6）、単純値と浮動小数（major 7）、不定長は未対応です。`reason` 付きで失敗します。
+- Protobuf の group（wire type 3・4）と CBOR のタグ（major 6）は未対応です。CBOR の単純値（false・true・null・undefined など）も未対応です。いずれも `reason` 付きで失敗します。
+- CBOR の不定長の要素数は入力のバイト数で上限を見ます。終端 0xff が見つからなければ `truncated_input` で失敗します。
 - Protobuf のスキーマ（型名やフィールドの意味付け）は扱いません。wire format の範囲だけです。
 - CBOR の入れ子は 32 段までです（`depth_exceeded`）。
 - 入力の大きさの上限は shim の 4MiB フレーム上限に従います。

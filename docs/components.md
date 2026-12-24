@@ -169,13 +169,13 @@
 
 | 部品 | Issue | 操作 | 範囲 |
 | --- | --- | --- | --- |
-| binary-payload-decoder | #61 | decode_protobuf / decode_cbor | Protobuf の wire format と最小限の CBOR。group・浮動小数・不定長は未対応 |
+| binary-payload-decoder | #61 | decode_protobuf / decode_cbor | Protobuf の wire format と最小限の CBOR。CBOR の浮動小数（半精度・単精度・倍精度）と不定長は対応済み。Protobuf の group・CBOR のタグと単純値は未対応 |
 | sse-parser | #58 | parse_sse | WHATWG の仕様に従うパース。チャンク境界・CRLF・複数行 data を扱う。retry は出力しない |
 | archive-source | #67 | build_url / select_snapshot | Wayback の URL 組立てと、最も近い時刻の選択。CDX 取得と HTTP は未実装 |
 | hydration-state-extractor | #56 | extract_hydration_states | __NEXT_DATA__・__INITIAL_STATE__・__NUXT__ などの埋め込み状態。JavaScript は実行しない |
 | image-candidate-classifier | #29 | classify_images | 元画像・プレビュー・アイコンの区別と MIME 食い違いの警告。画像データは扱わない |
 | network-environment-config | #64 | normalize_network_config | proxy・custom CA・mTLS の検証。認証情報はマスクし参照名のみ受け取る。TLS 検証の無効化は拒否する |
-| warc-reader | #68 | read_warc | WARC 1.0 の読取り。gzip は検出のみで非対応。MHTML は対象外 |
+| warc-reader | #68 | read_warc | WARC 1.0 の読取り。gzip は先頭が 1f 8b なら展開して読む（展開後の上限 64 MiB、超過は too_large、展開失敗は invalid_gzip）。MHTML は対象外 |
 | extraction-benchmark-metrics | #54 | aggregate_benchmark | ベンチマーク単位の集計（マクロ・マイクロ平均）。マイクロ平均は tokens が無い時に件数平均で代用し、method に記録する |
 
 残っている事項は次のとおりです。
@@ -643,3 +643,22 @@
 - 検証した接続は閉じるだけで、HTTP の送受信には使いません（送受信層との接続は別作業）。
 - 同じ検証を複数回行うため、リダイレクトごとの再検証は含みません（redirect-policy の作業で扱う）。
 - Issue #82 は Refs のみで、閉じていません。
+
+## 40. 段ごとの処理への共有予算の適用（Issue #85）
+
+runFlow に共有予算（`shared_budget`）を渡せるようにしました。予算は、フロー内の並列なノードが1つの総量を分け合うために使います。
+
+| 決定 | 内容 | 理由 |
+| --- | --- | --- |
+| 予約はノードの実行の直前に行う | スケジューラのリースを取った後、部品を呼ぶ直前に `reserve(costOf(node))` を呼ぶ | リースや段の待機の間は枠を塞がず、実際に走っているノードだけが枠を使う |
+| 実行後は成功・失敗とも解放する | 部品の呼び出しが終わったら、成功でも失敗（例外を含む）でも `release` する | 失敗したノードの枠を残すと、後続のノードが不要に止まるため |
+| 枠が足りなければ failed にする | 失敗理由は `budget_exhausted`、段は `execute` とする。ノードは実行しない | 既存の段の失敗（stage_capacity_timeout など）と同じ扱いにし、フローの `on_node_failure` の方針に従わせるため |
+| costOf の既定値は 1 | `costOf` を省略すると全ノードの消費量は 1 になる | 予算の値を「同時に進められるノードの数の上限」として読めるようにするため。重さを変えたい呼び出し側だけが `costOf` を指定する |
+| 消費量の不正は plan で失敗させる | 1以上の整数でない値や、`costOf` の例外は、実行前に `stage: "plan"` の ok:false にする。予約はしない | `reserve` の `invalid_amount` を `budget_exhausted` に混ぜると、呼び出し側の誤りが枠不足に見えてしまうため |
+| 共有予算が無い時は変えない | `shared_budget` を省略すると既存の経路のまま動く | 既存の試験と既存の呼び出し側の挙動を保つため |
+
+未実施・制限は次のとおりです。
+
+- core の index は shared-budget を再公開していません。そのため host は `SharedBudgetPort`（reserve と release の構造的な型）を持ち、試験だけが core の dist を相対パスで読みます。index への再公開は別の変更で扱います。
+- フロー定義（JSON）や CLI からは予算を指定できません。runFlow の引数だけです。
+- 予算を複数の実行で共有するかは、呼び出し側が同じ createSharedBudget の結果を渡すかで決まります。runFlow は予算を作りません。

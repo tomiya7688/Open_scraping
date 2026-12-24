@@ -1,4 +1,5 @@
 // WARC 1.0 の記録を読む純粋関数の集まり。ネットワークやファイルは使わない（Issue #68）。
+import { gunzipSync } from "node:zlib";
 
 // WARC 1.0 の版行。これ以外の版は対象外にする
 const WARC_VERSION_LINE = "WARC/1.0";
@@ -10,6 +11,8 @@ const DOUBLE_CRLF = Buffer.from("\r\n\r\n", "ascii");
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 // Content-Length として許す十進数の形式
 const CONTENT_LENGTH_PATTERN = /^\d+$/;
+// gzip の既定の展開後サイズ上限（64 MiB）。圧縮爆弾対策
+const DEFAULT_MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024;
 
 /*
 {
@@ -178,32 +181,77 @@ function parseRecord(bytes, start, index) {
 
 /*
 {
-  "責務": { "readWarc": "base64 で渡された解凍済み WARC のバイト列を、記録の配列に分ける" },
+  "責務": { "inflateIfGzip": "先頭が gzip のマジックバイトなら展開し、それ以外はそのまま返す" },
+  "処理": [
+    "先頭が 1f 8b でなければ入力をそのまま成功として返す",
+    "gunzipSync の maxOutputLength に上限を渡して展開する",
+    "上限を超えた展開は TOO_LARGE として報告する（圧縮爆弾対策）",
+    "それ以外の展開失敗は INVALID_GZIP として報告し、例外は投げない"
+  ],
+  "引数": {
+    "bytes": "展開前のバイト列（gzip かもしれない入力）",
+    "maxBytes": "展開後サイズの上限（バイト）"
+  },
+  "戻り値": {
+    "result": "成功時は { ok: true, bytes }（bytes は展開後、または入力そのもの）。失敗時は { ok: false, reason: \"invalid_gzip\" | \"too_large\" }"
+  },
+  "エラー": {
+    "invalid_gzip": "gzip として展開できない（壊れている、または途中で切れている）",
+    "too_large": "展開後のサイズが maxBytes を超えた"
+  },
+  "副作用": "なし（入力を変更しない）"
+}
+*/
+function inflateIfGzip(bytes, maxBytes) {
+  if (!isGzipAt(bytes, 0)) return { ok: true, bytes };
+  try {
+    // maxOutputLength を超えると ERR_BUFFER_TOO_LARGE の例外になる
+    return { ok: true, bytes: gunzipSync(bytes, { maxOutputLength: maxBytes }) };
+  } catch (error) {
+    if (error && error.code === "ERR_BUFFER_TOO_LARGE") return { ok: false, reason: "too_large" };
+    return { ok: false, reason: "invalid_gzip" };
+  }
+}
+
+/*
+{
+  "責務": { "readWarc": "base64 で渡された WARC のバイト列を、gzip なら展開してから記録の配列に分ける" },
   "処理": [
     "dataBase64 を厳密に base64 として復号する",
+    "先頭が gzip なら inflateIfGzip で展開する（上限超過・展開失敗は reason を返す）",
     "先頭から記録を順に parseRecord で切り出す",
     "全記録を読み終えたら records を返す",
-    "空の入力は記録 0 件の成功とする"
+    "空の入力は記録 0 件の成功とする",
+    "非圧縮の入力は従来どおり展開を通さずに読む"
   ],
-  "引数": { "dataBase64": "解凍済み WARC 全体の base64 文字列" },
+  "引数": {
+    "dataBase64": "WARC 全体の base64 文字列（非圧縮、または gzip 圧縮のもの）",
+    "options": "省略可。{ maxDecompressedBytes }。展開後サイズの上限。省略時は 64 MiB"
+  },
   "戻り値": {
     "result": "成功時は { ok: true, records: [{ warc_type, target_uri, date, record_id, content_length, payload_base64 }] }。失敗時は { ok: false, reason, record_index? }"
   },
   "エラー": {
     "INVALID_INPUT": "文字列でない",
     "INVALID_BASE64": "base64 の形式が不正",
-    "GZIP_NOT_SUPPORTED": "gzip 圧縮を検出した（入力は解凍済みであること）",
+    "invalid_gzip": "gzip の先頭だが展開できない",
+    "too_large": "展開後のサイズが上限を超えた",
+    "GZIP_NOT_SUPPORTED": "展開後の内容がさらに gzip である（二重圧縮）",
     "その他": "parseRecord と同じ reason"
   },
   "副作用": "なし（入力を変更しない）",
   "補足": [ "MHTML は対象外", "WARC/1.0 以外の版は対象外" ]
 }
 */
-export function readWarc(dataBase64) {
+export function readWarc(dataBase64, options = {}) {
   const decoded = decodeBase64(dataBase64);
   if (!decoded.ok) return decoded;
 
-  const bytes = decoded.bytes;
+  const maxBytes = options.maxDecompressedBytes ?? DEFAULT_MAX_DECOMPRESSED_BYTES;
+  const inflated = inflateIfGzip(decoded.bytes, maxBytes);
+  if (!inflated.ok) return inflated;
+
+  const bytes = inflated.bytes;
   const records = [];
   let position = 0;
   while (position < bytes.length) {

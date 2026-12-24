@@ -73,6 +73,7 @@
 | [ObaPick 手法の棚卸し](research/obapick-gap-analysis.md) | 参照・検証の経路の現状と欠けている部分（外部資料は未確認） |
 | [抽出 benchmark suite の設計](research/extraction-benchmark-suite.md) | SWDE・PLAtE・CleanEval を使う評価の目的・指標・保存形式（データ取得はしない） |
 | [参考資料](references.md) | 技術候補の一次資料。採用・実装の保証ではない |
+| [配布成果物の署名・出所証明](release-signing.md) | Issue #78。Artifact Attestation を先行し、OS固有の署名は配布形態の決定後とする設計案（未実装） |
 
 ## この改訂で訂正したこと
 
@@ -87,3 +88,5 @@
 - [作業ループ（並列の補充と作業の種類）](work-loop.md)
 - [外部workerのOS隔離・最小権限・秘密管理](security-isolation.md)
 - [取得経路の設計（Issue #69）](acquisition-route-design.md)
+
+[端から端の抽出の品質レポート設計（Issue #84）](quality-report-design.md) で、精度・網羅度・来歴整合の定義、正解データの作り方、報告書の形、実装計画を扱います。

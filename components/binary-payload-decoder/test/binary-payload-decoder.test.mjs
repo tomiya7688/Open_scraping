@@ -114,11 +114,9 @@ test("cbor: 配列とマップを入れ子で読む", () => {
 test("cbor: 未対応の型（タグ・単純値・浮動小数）は reason 付きで失敗", () => {
   assert.deepEqual(decodeCbor(arr([0xc0, 0x00])), { ok: false, reason: "unsupported_tag" });
   assert.deepEqual(decodeCbor(arr([0xf5])), { ok: false, reason: "unsupported_simple_value" });
-  assert.deepEqual(decodeCbor(arr([0xf9, 0x00, 0x00])), { ok: false, reason: "unsupported_simple_value" });
 });
 
 test("cbor: 不定長と予約済みの追加情報は失敗", () => {
-  assert.deepEqual(decodeCbor(arr([0x5f, 0xff])), { ok: false, reason: "indefinite_length_unsupported" });
   assert.deepEqual(decodeCbor(arr([0x1c])), { ok: false, reason: "invalid_additional_info" });
 });
 
