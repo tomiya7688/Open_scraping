@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ContractDiagnostic, TypedValue } from "@open-scraping/contracts";
+import type { ContractDiagnostic, FlowNode, TypedValue } from "@open-scraping/contracts";
 import { STAGE_NAMES, WaitingBoundedQueue, createFlowRun, validateStageCapacity } from "@open-scraping/core";
 import type { FlowInvoker, FlowRunSnapshot, SharedScheduler, WaitClock } from "@open-scraping/core";
 import type { OperationCancel, OperationRequest, OperationResult } from "@open-scraping/contracts";
@@ -49,6 +49,11 @@ export interface RunFlowOptions {
   destinationGrantFor?: (target: NormalizedTarget) => DestinationGrant | undefined;
   /** 接続検証の追加設定（名前解決の注入・タイムアウト・追加CA）。試験用の注入口を含む */
   destination_options?: DestinationConnectOptions;
+  /**
+   * 共有予算。渡すと、各ノードを実行する直前に budget.reserve(costOf(node)) で枠を取り、
+   * 実行後（成功・失敗とも）に release する。枠が足りないノードは budget_exhausted で failed にする
+   */
+  shared_budget?: SharedBudgetSetting;
 }
 
 /*
@@ -60,6 +65,18 @@ export interface RunFlowOptions {
 export interface DestinationDeclaration {
   host: string;
   port: number;
+}
+
+/*
+{
+  "責務": "共有予算の設定を表す",
+  "フィールド": "budget: reserve/release を持つ共有予算（core の createSharedBudget の戻り値） / costOf: ノードごとの消費量（省略時は 1）",
+  "補足": "costOf の戻り値は1以上の整数であること。不正な値は plan 段階の失敗にする"
+}
+*/
+export interface SharedBudgetSetting {
+  budget: SharedBudgetPort;
+  costOf?: (node: FlowNode) => number;
 }
 
 /*
@@ -82,6 +99,18 @@ export interface DestinationConnectOptions {
   lookup?: LookupFn;
   timeoutMs?: number;
   ca?: string | Buffer | Array<string | Buffer>;
+}
+
+/*
+{
+  "責務": "共有予算の最小の形（reserve と release）を表す",
+  "フィールド": "reserve: amount の確保を試みる（ok が偽なら確保できていない） / release: 確保した amount を戻す",
+  "補足": "core の SharedBudget と構造的に一致する。core の index は shared-budget を再公開していないため、ここでは型を別に持つ"
+}
+*/
+export interface SharedBudgetPort {
+  reserve(amount: number): { ok: boolean };
+  release(amount: number): number;
 }
 
 /*
@@ -297,6 +326,56 @@ class StageCapacityInvoker implements FlowInvoker {
 
 /**
  * {
+ *   "責務": "ノードの実行前に共有予算から枠を取り、実行後に必ず返す invoker の包み（状態は runFlow ごと）",
+ *   "処理": "costByNode に載るノードは reserve を試み、確保できなければ budget_exhausted を投げて実行しない。確保できたら内側を実行し、成功・失敗のどちらでも release する",
+ *   "フィールド": { "inner": "内側の invoker", "budget": "共有予算", "costByNode": "ノードID→消費量" },
+ *   "補足": "costByNode に無いノード（node_id が無い要求を含む）は委譲のみ"
+ * }
+ */
+class SharedBudgetInvoker implements FlowInvoker {
+  readonly #inner: FlowInvoker;
+  readonly #budget: SharedBudgetPort;
+  readonly #costByNode: ReadonlyMap<string, number>;
+
+  constructor(inner: FlowInvoker, budget: SharedBudgetPort, costByNode: ReadonlyMap<string, number>) {
+    this.#inner = inner;
+    this.#budget = budget;
+    this.#costByNode = costByNode;
+  }
+
+  /**
+   * {
+   *   "責務": "共有予算の枠を取ってからノードを実行し、終了時に枠を返す",
+   *   "引数": { "request": "操作要求" },
+   *   "戻り値": "内側の invoker の結果",
+   *   "エラー": "枠が足りなければ budget_exhausted を投げる（実行はしない）"
+   * }
+   */
+  async invoke(request: OperationRequest): Promise<OperationResult> {
+    const cost = request.node_id === undefined ? undefined : this.#costByNode.get(request.node_id);
+    if (cost === undefined) return this.#inner.invoke(request);
+    if (!this.#budget.reserve(cost).ok) throw new Error("budget_exhausted");
+    try {
+      return await this.#inner.invoke(request);
+    } finally {
+      this.#budget.release(cost);
+    }
+  }
+
+  /**
+   * {
+   *   "責務": "取消を内側の invoker へ渡す",
+   *   "引数": { "request": "取消要求" },
+   *   "戻り値": "内側の cancel の完了"
+   * }
+   */
+  async cancel(request: OperationCancel): Promise<void> {
+    await this.#inner.cancel(request);
+  }
+}
+
+/**
+ * {
  *   "責務": "段ごとに実行中の操作を追跡し、メモリ超過した段の操作を取り消して failed にする invoker の包み",
  *   "処理": "stage を持つノードの invoke 前に操作を登録し、終了で解除する。超過通知で該当段の操作に印を付けて内側へ取消を送り、終了時に印があれば stage_memory_exceeded の例外を投げる",
  *   "フィールド": { "inner": "内側の invoker", "stageByNode": "ノードID→段名", "running": "操作ID→段名（実行中）", "exceeded": "操作ID→失敗理由（超過で取り消した操作）" },
@@ -437,6 +516,54 @@ function checkStageSettings(settings: Record<string, StageCapacitySetting>): str
 
 /**
  * {
+ *   "責務": "フロー定義から id を持つノードの対応表を作る",
+ *   "引数": { "flowJson": "フロー定義" },
+ *   "戻り値": "ノードID→ノード定義（id が文字列のものだけ）"
+ * }
+ */
+function collectNodes(flowJson: unknown): Map<string, FlowNode> {
+  const map = new Map<string, FlowNode>();
+  const nodes = (flowJson as { nodes?: unknown } | null)?.nodes;
+  if (!Array.isArray(nodes)) return map;
+  for (const node of nodes as FlowNode[]) {
+    if (typeof node?.id === "string") map.set(node.id, node);
+  }
+  return map;
+}
+
+/**
+ * {
+ *   "責務": "各ノードの共有予算の消費量を決め、1以上の整数であることを検査する",
+ *   "処理": "costOf が無ければ全ノード 1。あれば各ノードについて呼び、例外や1以上の整数でない値は不正として返す",
+ *   "引数": { "nodes": "ノードID→ノード定義", "costOf": "省略可能な消費量の関数" },
+ *   "戻り値": "{ ok:true, costs } または { ok:false, reason }（costs はノードID→消費量）"
+ * }
+ */
+function resolveNodeCosts(
+  nodes: ReadonlyMap<string, FlowNode>,
+  costOf: ((node: FlowNode) => number) | undefined
+): { ok: true; costs: Map<string, number> } | { ok: false; reason: string } {
+  const costs = new Map<string, number>();
+  for (const [id, node] of nodes) {
+    let cost: unknown = 1;
+    if (costOf !== undefined) {
+      try {
+        cost = costOf(node);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { ok: false, reason: `shared_budget: costOf failed for node ${id}: ${message}` };
+      }
+    }
+    if (typeof cost !== "number" || !Number.isInteger(cost) || cost < 1) {
+      return { ok: false, reason: `shared_budget: cost of node ${id} must be a positive integer` };
+    }
+    costs.set(id, cost);
+  }
+  return { ok: true, costs };
+}
+
+/**
+ * {
  *   "責務": "フロー定義から resource_keys を持つノードの対応表を作る",
  *   "引数": { "flowJson": "フロー定義" },
  *   "戻り値": "ノードID→resource_keys（空でないものだけ）"
@@ -556,7 +683,7 @@ function normalizeDestinations(
  *   "引数": { "flowJson": "フロー定義(FlowConfig)", "options": "manifest_paths(登録する部品)、run_id、host_options(ホスト設定)、on_event(イベント通知)" },
  *   "戻り値": "成功/失敗が終端状態に達した実行は { ok:true, snapshot }。登録・解決・計画・実行のいずれかが失敗なら { ok:false, stage, reason, diagnostics, snapshot? }。フロー自体が failed/stopped の場合も ok:false で snapshot を付ける",
  *   "副作用": "ワーカープロセスを起動する",
- *   "補足": "options.inputs の値でフローの inputs を置換（元の flowJson は変更しない）。未知の名前・型不一致は stage inputs の失敗値。実行中は markRunUsage で使用中部品を保護し、終了時に releaseRun する。stage_memory を指定すると実行中だけ段メモリ監視を動かし、超過段のノードを stage_memory_exceeded で failed にする（終了時に必ず停止）。destinations を指定すると、宣言のあるノードだけ実行前に接続を検証する（許可なし・検証失敗はそのノードを failed にする）"
+ *   "補足": "options.inputs の値でフローの inputs を置換（元の flowJson は変更しない）。未知の名前・型不一致は stage inputs の失敗値。実行中は markRunUsage で使用中部品を保護し、終了時に releaseRun する。stage_memory を指定すると実行中だけ段メモリ監視を動かし、超過段のノードを stage_memory_exceeded で failed にする（終了時に必ず停止）。shared_budget を指定すると各ノードの実行直前に reserve し、枠不足は budget_exhausted で failed にする（実行後は成功・失敗とも release）。destinations を指定すると、宣言のあるノードだけ実行前に接続を検証する（許可なし・検証失敗はそのノードを failed にする）"
  * }
  */
 export async function runFlow(
@@ -599,6 +726,14 @@ export async function runFlow(
     options.stage_capacity === undefined ? null : checkStageSettings(options.stage_capacity);
   if (stageError !== null) {
     return { ok: false, stage: "plan", reason: stageError, diagnostics: [] };
+  }
+
+  // 共有予算の消費量は実行前に全ノード分決めて検証する（不正なら plan の失敗）
+  let nodeCosts = new Map<string, number>();
+  if (options.shared_budget !== undefined) {
+    const costs = resolveNodeCosts(collectNodes(flowJson), options.shared_budget.costOf);
+    if (!costs.ok) return { ok: false, stage: "plan", reason: costs.reason, diagnostics: [] };
+    nodeCosts = costs.costs;
   }
 
   // 段メモリ監視は実行前に作って設定を検証する（不正なら plan の失敗）
@@ -649,10 +784,15 @@ export async function runFlow(
             options.destination_options ?? {}
           )
         : invoker;
+    // 共有予算は部品の実行直前に置き、スケジューラのリースを待つ間は枠を持たない
+    const budgeted: FlowInvoker =
+      options.shared_budget !== undefined
+        ? new SharedBudgetInvoker(gated, options.shared_budget.budget, nodeCosts)
+        : gated;
     const scheduled: FlowInvoker =
       options.scheduler !== undefined && keysByNode.size > 0
-        ? new SchedulingInvoker(gated, options.scheduler, keysByNode)
-        : gated;
+        ? new SchedulingInvoker(budgeted, options.scheduler, keysByNode)
+        : budgeted;
     const stageByNode =
       options.stage_capacity === undefined && options.stage_memory === undefined
         ? new Map<string, string>()

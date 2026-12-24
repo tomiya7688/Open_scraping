@@ -149,11 +149,11 @@ test("2 件目の Content-Length 不正は record_index 1 で報告", () => {
   assert.equal(r.record_index, 1);
 });
 
-test("gzip 圧縮の検出は GZIP_NOT_SUPPORTED", () => {
+test("gzip ヘッダーだけの入力は展開に失敗し invalid_gzip になる（gzip は展開して読む）", () => {
   const gzipHeader = Buffer.from([0x1f, 0x8b, 0x08, 0x00]);
   const r = readWarc(gzipHeader.toString("base64"));
   assert.equal(r.ok, false);
-  assert.equal(r.reason, "GZIP_NOT_SUPPORTED");
+  assert.equal(r.reason, "invalid_gzip");
 });
 
 test("2 件目以降が gzip の場合も GZIP_NOT_SUPPORTED", () => {

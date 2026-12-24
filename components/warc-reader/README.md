@@ -16,6 +16,7 @@ const r = readWarc(dataBase64);
 - `WARC-Type` は値を検査せず、未知の値もそのまま返します。
 - ヘッダー名は大文字小文字を区別せず、値の前後の空白は取り除きます。
 - 空の入力は記録 0 件の成功です。
+- gzip 圧縮された WARC も読めます。先頭が gzip（`1f 8b`）なら展開してから読みます。展開後のサイズは既定 64 MiB までです（`readWarc(dataBase64, { maxDecompressedBytes })` で変更できます）。
 
 ## 失敗理由（reason）
 
@@ -23,7 +24,9 @@ const r = readWarc(dataBase64);
 | --- | --- |
 | `INVALID_INPUT` | 入力が文字列でない |
 | `INVALID_BASE64` | base64 の形式が不正 |
-| `GZIP_NOT_SUPPORTED` | gzip 圧縮を検出した（入力は解凍済みにする必要がある） |
+| `invalid_gzip` | gzip として展開できない |
+| `too_large` | 展開後のサイズが上限（既定 64 MiB）を超えた |
+| `GZIP_NOT_SUPPORTED` | 展開後の内容がさらに gzip である（二重圧縮） |
 | `UNSUPPORTED_VERSION` / `INVALID_VERSION_LINE` | 版行が WARC/1.0 ではない |
 | `INCOMPLETE_HEADER` | ヘッダー終端（CRLF CRLF）が無い |
 | `INVALID_HEADER` | コロンが無い、または名前が空・空白を含む |
@@ -37,11 +40,11 @@ const r = readWarc(dataBase64);
 
 ## 限界
 
-- gzip 圧縮は扱いません。解凍済みの WARC を渡してください。
+- 二重に gzip 圧縮された WARC は扱いません。
 - MHTML は対象外です。WARC/1.0 以外の版も対象外です。
 - ヘッダーの折り返し行は対象外です（INVALID_HEADER になります）。
 - WARC-Date・WARC-Record-ID などの必須ヘッダーの形式（日時や URN）は検査しません。
-- 入力サイズの上限は設けません。大きな入力は呼び出し側で制限してください。
+- base64 の入力サイズに上限は設けません。大きな入力は呼び出し側で制限してください。
 
 ## テスト
 
