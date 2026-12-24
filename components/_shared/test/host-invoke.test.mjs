@@ -310,6 +310,40 @@ const SAMPLES = {
       ]
     },
     fingerprint: { tag: "div", classes: ["price"], textHint: "100", path: ["body", "div"] }
+  },
+  "download-filename-resolver": {
+    contentDisposition: "attachment; filename*=UTF-8''%E6%97%A5.txt",
+    url: "https://example.com/a/b.csv",
+    contentType: "text/plain",
+    fallback: "saved"
+  },
+  "wrapper-fingerprint-matcher": {
+    fingerprints: [{ tag: "div", classes: ["price"], text: "100", path: ["body", "div"] }],
+    candidates: [
+      { tag: "p", classes: ["note"], text: "memo", path: ["body", "p"] },
+      { tag: "div", classes: ["price"], text: "100", path: ["body", "div"] }
+    ],
+    minScore: 0.6
+  },
+  "webtable-classifier": {
+    rows: [
+      ["name", "price"],
+      ["apple", "100"],
+      ["pear", "200"]
+    ],
+    hasTh: true
+  },
+  "site-search-url-builder": {
+    baseUrl: "https://example.com/search",
+    queryParam: "q",
+    query: "猫",
+    page: 2
+  },
+  "provenance-consistency-checker": {
+    records: [
+      { id: "a", sourceUrl: "https://example.com/a", fetchedAt: "2026-01-01T00:00:00Z", fetchId: "f1" }
+    ],
+    fetches: [{ id: "f1", url: "https://example.com/a", fetchedAt: "2026-01-01T00:00:00Z" }]
   }
 };
 

@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.download-filename-resolver",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.download-filename-resolver/v1",
+      "capabilities": [
+        "download_filename_resolution"
+      ],
+      "operations": [
+        {
+          "name": "resolve_filename",
+          "inputs": {
+            "contentDisposition": {
+              "type": "open-scraping.download-content-disposition/v1",
+              "required": false
+            },
+            "url": {
+              "type": "open-scraping.download-url/v1",
+              "required": false
+            },
+            "contentType": {
+              "type": "open-scraping.download-content-type/v1",
+              "required": false
+            },
+            "fallback": {
+              "type": "open-scraping.download-fallback/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "filename": {
+              "type": "open-scraping.download-filename/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

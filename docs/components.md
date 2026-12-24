@@ -623,3 +623,23 @@
 | 並列作業の件数の仕組み | 宣言の件数は下限。超える起動は拒否しない | 手動検証 |
 
 未実施: 上の部品は、まだ manifest・worker・フロー定義に配線していません（実行環境への接続は次の作業）。core の2件は index.ts に未登録です。
+
+## 39. フロー実行での接続先の検証（Issue #82）
+
+フロー実行の取得段で、宣言のあるノードだけ接続先を検証してから部品を実行するようにしました。宣言の無いノードの挙動は変えていません。
+
+| 決定 | 内容 | 理由 |
+| --- | --- | --- |
+| 接続先の宣言は runFlow の実行時入力 `destinations`（ノードID→host と port）に置く | フロー定義の node には入れない | node の形は contracts で additionalProperties:false のため、node に新しい項目を足すと解決段階で拒否される。contracts の変更は、この作業の対象外のため行わない |
+| 許可は `destinationGrantFor(target)` で得る | 戻り値が undefined の接続先は、接続もDNS解決もせず失敗にする | 許可の出所（設定・期限付き許可）は呼び出し側に任せ、既定は拒否にするため |
+| 接続検証は部品の実行の直前に行い、成功した socket は閉じる | DestinationInvoker は connectVerifiedTarget の結果だけを使う | 送受信層（HTTP）はまだ無く、今回の目的は接続先の検証を実行の経路に通すことだけのため |
+| 失敗はノードの失敗（例外）にし、runFlow は ok:false（stage execute）で返す | 理由は destination_not_granted または destination_<検証の理由> | 既存の SchedulingInvoker と StageMemoryInvoker と同じ失敗の扱いにそろえるため |
+| 宣言の検査は実行の前（plan 段階） | 未知のノードID、空・不正な host、範囲外の port は plan の失敗値 | 副作用（部品の登録の印付け）より前に拒否するため |
+
+使い方: `runFlow(flow, { destinations: { 取得ノードID: { host, port } }, destinationGrantFor, destination_options })` です。`destination_options` には名前解決の注入（試験用）・タイムアウト・追加CAを渡せます。
+
+未実施・制限:
+- 接続先の宣言をフロー定義に書けるようにするには、contracts の node 形式を変える必要があります。この設計書の範囲外のため、次の作業にします。
+- 検証した接続は閉じるだけで、HTTP の送受信には使いません（送受信層との接続は別作業）。
+- 同じ検証を複数回行うため、リダイレクトごとの再検証は含みません（redirect-policy の作業で扱う）。
+- Issue #82 は Refs のみで、閉じていません。

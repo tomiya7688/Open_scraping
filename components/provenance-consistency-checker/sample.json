@@ -1,0 +1,1 @@
+{ "operation": "check_consistency", "inputs": { "records": [ { "id": "a", "sourceUrl": "https://example.com/a", "fetchedAt": "2026-01-01T00:00:00Z", "fetchId": "f1" } ], "fetches": [ { "id": "f1", "url": "https://example.com/a", "fetchedAt": "2026-01-01T00:00:00Z" } ] } }

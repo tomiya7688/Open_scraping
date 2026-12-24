@@ -1,0 +1,1 @@
+{ "operation": "resolve_filename", "inputs": { "contentDisposition": "attachment; filename*=UTF-8''%E6%97%A5.txt", "url": "https://example.com/a/b.csv", "contentType": "text/plain", "fallback": "saved" } }
