@@ -268,3 +268,33 @@ test("不正な引数は例外で止まる（maxAttempts 0 は RangeError、1.5 
   );
   assert.equal(connects, 0);
 });
+
+test("invalid_request は再試行せず、1回の試行で invalid_request として終える", async () => {
+  // path に空白を含むため exchangeHttpGet が invalid_request を返す（応答は受けない）
+  const srv = await startServer([OK_200]);
+  const delays = [];
+  const records = [];
+  try {
+    const r = await fetchWithRetry(TARGET, GRANT, { host: "example.test", path: "/a b" }, {
+      connect: plainConnect(srv.port),
+      sleep: recordingSleep(delays),
+      now: () => 0,
+      maxAttempts: 3,
+      onAttempt: (record) => records.push(record),
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, "invalid_request");
+    assert.equal(r.attempts, 1);
+    assert.deepEqual(delays, []);
+    assert.equal(srv.served(), 0);
+    assert.deepEqual(
+      records.map((x) => [x.attempt, x.outcome, x.reason]),
+      [
+        [1, "started", undefined],
+        [1, "failed", "invalid_request"],
+      ]
+    );
+  } finally {
+    await srv.close();
+  }
+});
