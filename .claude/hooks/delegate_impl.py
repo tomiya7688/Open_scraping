@@ -1,6 +1,7 @@
 """PreToolUse フック: 実装はサブエージェントに任せる方針を強制する。
   1) 主担当(agent_id なし)がソースコードを Edit / Write / NotebookEdit するのを拒否する
   2) Agent / Task の呼び出しで、使うモデルが決まらないものを拒否する
+  3) Agent / Task の起動を、tools/batch.py で宣言した件数の内に限る
 拒否は permissionDecision "deny" の JSON を返す。通す時と例外・不正な入力は、何も出力せず終了コード0。
 """
 
@@ -28,6 +29,15 @@ SLACK = 1
 LEDGER_RELATIVE = os.path.join(".claude", "state", "agent-usage.json")
 # 端末固有の作業用フォルダは配布版では持たない
 SCRATCH_DIR = None
+
+# 並列作業の宣言(バッチ)の状態ファイル（プロジェクト直下の相対パス。tools/batch.py と同じ）
+BATCH_RELATIVE = os.path.join(".claude", "state", "batch.json")
+BATCH_NONE_REASON = (
+    "[delegate_impl] 並列作業の前に tools/batch.py start --size N --reason ... で件数を宣言してください（目安8件）。"
+)
+BATCH_FULL_REASON = (
+    "[delegate_impl] 宣言した件数（{n}）に達しています。tools/batch.py start で新しいバッチを宣言してください。"
+)
 
 EDIT_REASON = (
     "[delegate_impl] 主担当はソースコードを直接編集できません。"
@@ -321,6 +331,67 @@ def check_ratio(data, tool_input):
 
 
 # {
+#   "責務": {"load_batch": "並列作業の宣言(バッチ)の状態を読む"},
+#   "処理": ["ファイルを JSON として読む", "declared は 1 以上の整数、launched は 0 以上の整数か確かめる", "無い・壊れている場合は None にする"],
+#   "引数": {"path": "状態ファイルのパス"},
+#   "戻り値": {"batch": "{declared, launched, reason} の辞書。無い・壊れていれば None"}
+# }
+def load_batch(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            raw = json.load(handle)
+        declared = raw["declared"]
+        launched = raw["launched"]
+        # bool は整数として扱わない
+        if isinstance(declared, bool) or isinstance(launched, bool):
+            return None
+        if not isinstance(declared, int) or not isinstance(launched, int):
+            return None
+        if declared < 1 or launched < 0:
+            return None
+        return {"declared": declared, "launched": launched, "reason": str(raw.get("reason", ""))}
+    except Exception:
+        # 無い・壊れている場合は宣言無しと同じ扱いにする
+        return None
+
+
+# {
+#   "責務": {"check_batch": "並列作業の件数(宣言したバッチ)の上限を判定し、通す場合は起動数を記録する"},
+#   "処理": ["状態ファイルを読む", "無い・壊れていれば宣言を促す理由を作る", "起動数が宣言数に達していれば拒否する", "それ以外は起動数を 1 増やして保存する"],
+#   "引数": {"data": "フックの入力全体", "tool_input": "ツールの入力"},
+#   "戻り値": {"reason": "拒否する場合は理由、通す場合は None"},
+#   "副作用": {"batch": "通した場合に状態ファイルの起動数を 1 増やす"}
+# }
+def check_batch(data, tool_input):
+    path = os.path.join(project_dir(data), BATCH_RELATIVE)
+    batch = load_batch(path)
+    if batch is None:
+        return BATCH_NONE_REASON
+    if batch["launched"] >= batch["declared"]:
+        return BATCH_FULL_REASON.format(n=batch["declared"])
+    batch["launched"] += 1
+    # save_ledger は汎用の JSON 書込みとして使う（一時ファイルから差し替える）
+    save_ledger(path, batch)
+    return None
+
+
+# {
+#   "責務": {"release_batch": "拒否された起動の分だけ、並列作業の起動数を戻す"},
+#   "処理": ["状態ファイルを読む", "起動数が 1 以上なら 1 減らして保存する"],
+#   "引数": {"data": "フックの入力全体"},
+#   "戻り値": {},
+#   "副作用": {"batch": "起動数を 1 減らす"}
+# }
+def release_batch(data):
+    path = os.path.join(project_dir(data), BATCH_RELATIVE)
+    batch = load_batch(path)
+    if batch is None or batch["launched"] <= 0:
+        return
+    batch["launched"] -= 1
+    save_ledger(path, batch)
+
+
+# {
 #   "責務": {"main": "フックの入力を読み、拒否する場合だけ JSON を出力する"},
 #   "処理": ["利用者の逃げ道の環境変数を確認する", "利用者側に同じフックがあれば任せる", "stdin を UTF-8 の JSON として読む", "ツールに応じた規則で判定する", "拒否の理由があれば出力する"],
 #   "引数": {},
@@ -345,9 +416,14 @@ def main():
         reason = check_edit(data, tool_input)
     elif tool in AGENT_TOOLS:
         reason = check_agent(data, tool_input)
-        # モデル指定が通った後に、配分の上限を判定する
+        # モデル指定が通った後に、並列の宣言の件数を判定する
+        if reason is None:
+            reason = check_batch(data, tool_input)
+        # 件数が通った後に、配分の上限を判定する。上限で拒否した場合は件数を戻す
         if reason is None:
             reason = check_ratio(data, tool_input)
+            if reason:
+                release_batch(data)
 
     if reason:
         output = {
