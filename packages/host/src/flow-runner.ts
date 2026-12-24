@@ -9,6 +9,10 @@ import type { ComponentWorkerHostOptions, HostOperationEvent } from "./component
 import { ComponentRegistry } from "./registry.js";
 import { StageMemoryMonitor } from "./stage-memory-monitor.js";
 import type { StageMemoryLimit } from "@open-scraping/core";
+import { normalizeTargetUrl } from "./network-policy.js";
+import type { NormalizedTarget } from "./network-policy.js";
+import type { LookupFn } from "./network-egress.js";
+import { connectVerifiedTarget } from "./verified-egress.js";
 
 export interface RunFlowOptions {
   manifest_paths: readonly string[];
@@ -33,6 +37,51 @@ export interface RunFlowOptions {
    * 上限を超えた段で実行中のノードを stage_memory_exceeded で failed にする
    */
   stage_memory?: StageMemorySetting;
+  /**
+   * 接続先の宣言。ノードID→接続先（host と port）。宣言したノードだけ、実行前に connectVerifiedTarget で接続を検証する。
+   * フロー定義の node 形式は変えず、実行時の入力として渡す（node は additionalProperties:false のため）
+   */
+  destinations?: Record<string, DestinationDeclaration>;
+  /**
+   * 接続先ごとの許可を返す関数。undefined を返すと、その接続先は許可なしとして失敗する。
+   * destinations を指定したときだけ使う
+   */
+  destinationGrantFor?: (target: NormalizedTarget) => DestinationGrant | undefined;
+  /** 接続検証の追加設定（名前解決の注入・タイムアウト・追加CA）。試験用の注入口を含む */
+  destination_options?: DestinationConnectOptions;
+}
+
+/*
+{
+  "責務": "ノードの接続先の宣言を表す",
+  "フィールド": "host: ホスト名または IP（IPv6 は角括弧なし） / port: 1〜65535 の整数"
+}
+*/
+export interface DestinationDeclaration {
+  host: string;
+  port: number;
+}
+
+/*
+{
+  "責務": "接続先の許可を表す（connectVerifiedTarget の grant と同じ形）",
+  "フィールド": "allowedCidrs: 許可する CIDR の一覧。省略と空配列はどちらも許可なし"
+}
+*/
+export interface DestinationGrant {
+  allowedCidrs?: string[];
+}
+
+/*
+{
+  "責務": "接続検証に渡す追加設定を表す（connectVerifiedTarget の options と同じ形）",
+  "フィールド": "lookup: 名前解決の注入 / timeoutMs: 接続タイムアウトms / ca: 追加CA証明書"
+}
+*/
+export interface DestinationConnectOptions {
+  lookup?: LookupFn;
+  timeoutMs?: number;
+  ca?: string | Buffer | Array<string | Buffer>;
 }
 
 /*
@@ -407,12 +456,107 @@ function collectResourceKeys(flowJson: unknown): Map<string, string[]> {
 
 /**
  * {
+ *   "責務": "宣言された接続先を、ノード実行の前に許可つきで接続検証する invoker の包み",
+ *   "処理": "宣言のあるノードだけ、許可を取得して connectVerifiedTarget で接続を検証する。許可が無ければ接続せず失敗にする。検証に成功した socket は直ちに閉じ、内側の invoker へ進む。宣言の無いノードは委譲のみ",
+ *   "フィールド": { "inner": "内側の invoker", "targetByNode": "ノードID→正規化済みの接続先", "grantFor": "接続先→許可の関数", "connectOptions": "接続検証の追加設定" },
+ *   "補足": "失敗は例外で投げ、ノードを failed にする（runFlow は ok:false の値で返す）。接続の検証だけで、HTTP の送受信はこの層では行わない"
+ * }
+ */
+class DestinationInvoker implements FlowInvoker {
+  readonly #inner: FlowInvoker;
+  readonly #targetByNode: ReadonlyMap<string, NormalizedTarget>;
+  readonly #grantFor: ((target: NormalizedTarget) => DestinationGrant | undefined) | undefined;
+  readonly #connectOptions: DestinationConnectOptions;
+
+  constructor(
+    inner: FlowInvoker,
+    targetByNode: ReadonlyMap<string, NormalizedTarget>,
+    grantFor: ((target: NormalizedTarget) => DestinationGrant | undefined) | undefined,
+    connectOptions: DestinationConnectOptions
+  ) {
+    this.#inner = inner;
+    this.#targetByNode = targetByNode;
+    this.#grantFor = grantFor;
+    this.#connectOptions = connectOptions;
+  }
+
+  /**
+   * {
+   *   "責務": "接続先を検証してからノードを実行する",
+   *   "処理": "宣言が無ければ委譲のみ。許可が無ければ destination_not_granted で投げる（接続もDNSもしない）。接続検証が失敗なら destination_<理由> で投げる。成功したら socket を閉じて内側へ進む",
+   *   "引数": { "request": "操作要求" },
+   *   "戻り値": "内側の invoker の結果",
+   *   "エラー": "許可なし・接続検証の失敗はいずれも例外として投げ、ノードを failed にする"
+   * }
+   */
+  async invoke(request: OperationRequest): Promise<OperationResult> {
+    const target = request.node_id === undefined ? undefined : this.#targetByNode.get(request.node_id);
+    if (target === undefined) return this.#inner.invoke(request);
+    const grant = this.#grantFor?.(target);
+    if (grant === undefined) throw new Error(`destination_not_granted: node ${request.node_id}`);
+    const connected = await connectVerifiedTarget(target, grant, this.#connectOptions);
+    if (!connected.ok) throw new Error(`destination_${connected.reason}: node ${request.node_id}`);
+    // 検証だけが目的なので、接続は閉じてから次へ進める
+    connected.socket.destroy();
+    return this.#inner.invoke(request);
+  }
+
+  /**
+   * {
+   *   "責務": "取消を内側の invoker へ渡す",
+   *   "引数": { "request": "取消要求" },
+   *   "戻り値": "内側の cancel の完了"
+   * }
+   */
+  async cancel(request: OperationCancel): Promise<void> {
+    await this.#inner.cancel(request);
+  }
+}
+
+/**
+ * {
+ *   "責務": "接続先の宣言を検査し、ノードIDごとの正規化済み接続先を作る",
+ *   "処理": "宣言のノードIDが flow の nodes に存在するか確認する。host は空・空白や区切り文字を含むものを拒否し、port は 1〜65535 の整数だけ許可する。https の URL にして normalizeTargetUrl で正規化する",
+ *   "引数": { "flowJson": "フロー定義", "declarations": "ノードID→接続先の宣言" },
+ *   "戻り値": "{ ok:true, targets } または { ok:false, reason }。例外は投げない"
+ * }
+ */
+function normalizeDestinations(
+  flowJson: unknown,
+  declarations: Record<string, DestinationDeclaration>
+): { ok: true; targets: Map<string, NormalizedTarget> } | { ok: false; reason: string } {
+  const nodes = (flowJson as { nodes?: unknown } | null)?.nodes;
+  const nodeIds = new Set(
+    Array.isArray(nodes) ? (nodes as Array<{ id?: unknown }>).map((node) => node?.id) : []
+  );
+  const targets = new Map<string, NormalizedTarget>();
+  for (const [nodeId, declaration] of Object.entries(declarations)) {
+    if (!nodeIds.has(nodeId)) return { ok: false, reason: `destinations: unknown node ${nodeId}` };
+    const host = declaration?.host;
+    const port = declaration?.port;
+    if (typeof host !== "string" || host.length === 0 || /[\s/@?#]/.test(host)) {
+      return { ok: false, reason: `destinations.${nodeId}: invalid host` };
+    }
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return { ok: false, reason: `destinations.${nodeId}: invalid port` };
+    }
+    // IPv6 のリテラルは URL 上で角括弧が必要
+    const authority = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+    const normalized = normalizeTargetUrl(`https://${authority}:${port}/`);
+    if (!normalized.ok) return { ok: false, reason: `destinations.${nodeId}: ${normalized.reason}` };
+    targets.set(nodeId, normalized.target);
+  }
+  return { ok: true, targets };
+}
+
+/**
+ * {
  *   "責務": "フロー定義から内製部品を実際にワーカー起動して実行する入口",
  *   "処理": "manifest を登録、フローの部品束縛を解決、実行用invokerを作成、フロー実行を開始し、終了後にinvokerを停止する。失敗は例外にせず値で返す",
  *   "引数": { "flowJson": "フロー定義(FlowConfig)", "options": "manifest_paths(登録する部品)、run_id、host_options(ホスト設定)、on_event(イベント通知)" },
  *   "戻り値": "成功/失敗が終端状態に達した実行は { ok:true, snapshot }。登録・解決・計画・実行のいずれかが失敗なら { ok:false, stage, reason, diagnostics, snapshot? }。フロー自体が failed/stopped の場合も ok:false で snapshot を付ける",
  *   "副作用": "ワーカープロセスを起動する",
- *   "補足": "options.inputs の値でフローの inputs を置換（元の flowJson は変更しない）。未知の名前・型不一致は stage inputs の失敗値。実行中は markRunUsage で使用中部品を保護し、終了時に releaseRun する。stage_memory を指定すると実行中だけ段メモリ監視を動かし、超過段のノードを stage_memory_exceeded で failed にする（終了時に必ず停止）"
+ *   "補足": "options.inputs の値でフローの inputs を置換（元の flowJson は変更しない）。未知の名前・型不一致は stage inputs の失敗値。実行中は markRunUsage で使用中部品を保護し、終了時に releaseRun する。stage_memory を指定すると実行中だけ段メモリ監視を動かし、超過段のノードを stage_memory_exceeded で failed にする（終了時に必ず停止）。destinations を指定すると、宣言のあるノードだけ実行前に接続を検証する（許可なし・検証失敗はそのノードを failed にする）"
  * }
  */
 export async function runFlow(
@@ -475,6 +619,16 @@ export async function runFlow(
     }
   }
 
+  // 接続先の宣言は実行前に検査する（不正なら plan の失敗。副作用より前に返す）
+  let destinationTargets = new Map<string, NormalizedTarget>();
+  if (options.destinations !== undefined) {
+    const checkedDestinations = normalizeDestinations(flowJson, options.destinations);
+    if (!checkedDestinations.ok) {
+      return { ok: false, stage: "plan", reason: checkedDestinations.reason, diagnostics: [] };
+    }
+    destinationTargets = checkedDestinations.targets;
+  }
+
   registry.markRunUsage(options.run_id, bindings.value);
   const host = new ComponentWorkerHost(registry, options.host_options ?? {});
   pidOf = options.stage_memory?.pid_of ?? ((operation_id) => host.pidOfOperation(operation_id));
@@ -485,10 +639,20 @@ export async function runFlow(
 
   try {
     const keysByNode = options.scheduler === undefined ? new Map<string, string[]>() : collectResourceKeys(flowJson);
+    // 接続先の検証は、宣言がある時だけ部品の実行の直前に挟む
+    const gated: FlowInvoker =
+      destinationTargets.size > 0
+        ? new DestinationInvoker(
+            invoker,
+            destinationTargets,
+            options.destinationGrantFor,
+            options.destination_options ?? {}
+          )
+        : invoker;
     const scheduled: FlowInvoker =
       options.scheduler !== undefined && keysByNode.size > 0
-        ? new SchedulingInvoker(invoker, options.scheduler, keysByNode)
-        : invoker;
+        ? new SchedulingInvoker(gated, options.scheduler, keysByNode)
+        : gated;
     const stageByNode =
       options.stage_capacity === undefined && options.stage_memory === undefined
         ? new Map<string, string>()

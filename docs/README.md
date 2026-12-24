@@ -85,3 +85,5 @@
 **確定要件**は合意済みの方針、**実装案**は具体的なAPI名・値などの提案、**未決定**は今後決める事項を示す。
 
 - [作業ループ（並列の補充と作業の種類）](work-loop.md)
+- [外部workerのOS隔離・最小権限・秘密管理](security-isolation.md)
+- [取得経路の設計（Issue #69）](acquisition-route-design.md)

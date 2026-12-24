@@ -1,0 +1,1 @@
+{ "operation": "build_url", "inputs": { "baseUrl": "https://example.com/search", "queryParam": "q", "query": "猫", "page": 2 } }
