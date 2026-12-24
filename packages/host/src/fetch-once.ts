@@ -28,7 +28,7 @@ export type FetchConnectFn = (
 /*
 {
   "責務": "onAttempt に渡す1試行分の記録",
-  "フィールド": "attempt: 試行番号（1始まり） / startedAt: 試行を始めた時刻（now() の値） / outcome: started・succeeded・failed のいずれか / reason（任意）: failed のときの理由。途中の試行で再試行する場合は原因（connect_failed・exchange_failed・status_<番号>）、最後の試行なら返り値の reason",
+  "フィールド": "attempt: 試行番号（1始まり） / startedAt: 試行を始めた時刻（now() の値） / outcome: started・succeeded・failed のいずれか / reason（任意）: failed のときの理由。途中の試行で再試行する場合は原因（connect_failed・exchange_failed・status_<番号>）、最後の試行なら返り値の reason / status（任意）: succeeded のときの HTTP ステータス / retrying（任意）: failed のうち、この失敗の後に再試行する場合だけ true",
   "補足": "ジャーナルへの記録は呼び出し側が行う"
 }
 */
@@ -37,6 +37,8 @@ export type FetchAttemptRecord = {
   startedAt: number;
   outcome: "started" | "succeeded" | "failed";
   reason?: string;
+  status?: number;
+  retrying?: true;
 };
 
 /*
@@ -59,7 +61,7 @@ export type FetchOnceOptions = {
 /*
 {
   "責務": "fetchWithRetry の結果。成功（2xx・3xx）か失敗かを表す",
-  "フィールド": "成功時は ok:true, status, headers, body, attempts（3xx の場合は redirect:true と location）。失敗時は ok:false, reason（connect_failed・http_error・retries_exhausted・not_retryable のいずれか）, attempts, lastStatus（最後に受けたステータス、無ければ省略）, detail"
+  "フィールド": "成功時は ok:true, status, headers, body, attempts（3xx の場合は redirect:true と location）。失敗時は ok:false, reason（connect_failed・http_error・retries_exhausted・not_retryable・invalid_request のいずれか）, attempts, lastStatus（最後に受けたステータス、無ければ省略）, detail"
 }
 */
 export type FetchWithRetryResult =
@@ -74,7 +76,7 @@ export type FetchWithRetryResult =
     }
   | {
       ok: false;
-      reason: "connect_failed" | "http_error" | "retries_exhausted" | "not_retryable";
+      reason: "connect_failed" | "http_error" | "retries_exhausted" | "not_retryable" | "invalid_request";
       attempts: number;
       lastStatus?: number;
       detail: string;
@@ -87,18 +89,18 @@ const DEFAULT_BASE_DELAY_MS = 500;
 /*
 {
   "責務": "1試行の結果を、接続失敗・交換失敗・応答のいずれかで表す（内部用）",
-  "フィールド": "kind: connect_failed / exchange_failed / response。connect_failed と exchange_failed は detail を持つ。response は status, headers, body を持つ"
+  "フィールド": "kind: connect_failed / exchange_failed / response。connect_failed は detail を持つ。exchange_failed は reason（exchangeHttpGet の失敗理由）と detail を持つ。response は status, headers, body を持つ"
 }
 */
 type AttemptOutcome =
   | { kind: "connect_failed"; detail: string }
-  | { kind: "exchange_failed"; detail: string }
+  | { kind: "exchange_failed"; reason: string; detail: string }
   | { kind: "response"; status: number; headers: Record<string, string>; body: Buffer };
 
 /*
 {
   "責務": "接続先へ1回だけ接続して GET を送り、応答または失敗を返す（内部用）",
-  "処理": "connect で接続する。失敗なら connect_failed を返す。成功なら exchangeHttpGet で GET を送る。終了時（成功・失敗とも）に socket を閉じる。exchangeHttpGet の失敗は exchange_failed を返す",
+  "処理": "connect で接続する。失敗なら connect_failed を返す。成功なら exchangeHttpGet で GET を送る。終了時（成功・失敗とも）に socket を閉じる。exchangeHttpGet の失敗は、その reason を持たせた exchange_failed を返す",
   "引数": "connect: 接続関数 / target: 接続先 / grant: 許可 / request: GET 要求 / connectOptions: 接続オプション（未指定は空） / exchangeOptions: 交換オプション（未指定は空）",
   "戻り値": "Promise<AttemptOutcome>",
   "副作用": "接続を1本開き、終了時に閉じる",
@@ -121,7 +123,7 @@ async function attemptOnce(
   try {
     const exchanged = await exchangeHttpGet(socket, request, exchangeOptions ?? {});
     if (!exchanged.ok) {
-      return { kind: "exchange_failed", detail: `${exchanged.reason}: ${exchanged.detail}` };
+      return { kind: "exchange_failed", reason: exchanged.reason, detail: `${exchanged.reason}: ${exchanged.detail}` };
     }
     return { kind: "response", status: exchanged.status, headers: exchanged.headers, body: exchanged.body };
   } finally {
@@ -170,9 +172,9 @@ function checkOptionalFunction(value: unknown, name: string): void {
 /*
 {
   "責務": "接続・GET・再試行判定・待機を1つにまとめ、接続先へ1回の取得を行う（再試行付き）",
-  "処理": "1) 引数を検査する。2) 試行ごとに started を通知し、attemptOnce で接続して GET を送る。3) 2xx は成功、3xx は redirect として成功（追わない）、429 と 5xx と接続・交換の失敗は再試行対象、それ以外の 4xx は http_error で恒久失敗とする。4) 成功・恒久失敗は succeeded か failed を通知して終える。5) 再試行対象は decideRetry で判定する（Retry-After は parseRetryAfter で読む）。retry:false なら failed を通知して終える。retry:true なら failed を通知してから sleep(delayMs) し、次の試行へ進む",
+  "処理": "1) 引数を検査する。2) 試行ごとに started を通知し、attemptOnce で接続して GET を送る。3) 2xx は成功、3xx は redirect として成功（追わない）、429 と 5xx と接続・交換の失敗は再試行対象、それ以外の 4xx は http_error で恒久失敗とする。4) 成功・恒久失敗は succeeded か failed を通知して終える（succeeded には status を付ける）。5) 交換の失敗が invalid_request（要求の不備）なら、何度送っても直らないため再試行せず、failed を通知して invalid_request で終える。6) 再試行対象は decideRetry で判定する（Retry-After は parseRetryAfter で読む）。retry:false なら failed を通知して終える。retry:true なら retrying:true 付きの failed を通知してから sleep(delayMs) し、次の試行へ進む",
   "引数": "target: 接続先（connectVerifiedTarget にそのまま渡す） / grant: 許可（同上） / request: GET 要求（exchangeHttpGet にそのまま渡す。host・path・headers） / options: FetchOnceOptions（省略可）",
-  "戻り値": "Promise<FetchWithRetryResult>。成功なら { ok:true, status, headers, body, attempts }（3xx は redirect:true と location を含む）。失敗なら { ok:false, reason, attempts, lastStatus?, detail }。reason は connect_failed（接続の最後の失敗）・http_error（4xx 恒久）・retries_exhausted（再試行しても失敗）・not_retryable のいずれか",
+  "戻り値": "Promise<FetchWithRetryResult>。成功なら { ok:true, status, headers, body, attempts }（3xx は redirect:true と location を含む）。失敗なら { ok:false, reason, attempts, lastStatus?, detail }。reason は connect_failed（接続の最後の失敗）・http_error（4xx 恒久）・retries_exhausted（再試行しても失敗）・not_retryable・invalid_request（要求の不備。1回で終わる）のいずれか",
   "副作用": "接続を開いて閉じる。再試行の間は sleep を待つ。onAttempt を呼ぶ",
   "エラー": "例外は投げない。ただし引数の型が不正（maxAttempts・baseDelayMs が整数でない、now・sleep・connect・onAttempt が関数でない等）は TypeError、maxAttempts が1未満・baseDelayMs が負は RangeError を投げる（返す Promise が reject する）"
 }
@@ -214,12 +216,12 @@ export async function fetchWithRetry(
     if (outcome.kind === "response") {
       const { status, headers, body } = outcome;
       if (status >= 200 && status < 300) {
-        notify?.({ attempt, startedAt, outcome: "succeeded" });
+        notify?.({ attempt, startedAt, outcome: "succeeded", status });
         return { ok: true, status, headers, body, attempts: attempt };
       }
       if (status >= 300 && status < 400) {
         // リダイレクトは追わず、呼び出し側へ渡す
-        notify?.({ attempt, startedAt, outcome: "succeeded" });
+        notify?.({ attempt, startedAt, outcome: "succeeded", status });
         const location = headers["location"];
         return {
           ok: true,
@@ -236,6 +238,12 @@ export async function fetchWithRetry(
         notify?.({ attempt, startedAt, outcome: "failed", reason: "http_error" });
         return { ok: false, reason: "http_error", attempts: attempt, lastStatus: status, detail: `HTTP ${status}` };
       }
+    }
+
+    // 要求の不備は何度送っても直らないため、再試行せず恒久失敗で終える
+    if (outcome.kind === "exchange_failed" && outcome.reason === "invalid_request") {
+      notify?.({ attempt, startedAt, outcome: "failed", reason: "invalid_request" });
+      return { ok: false, reason: "invalid_request", attempts: attempt, detail: outcome.detail };
     }
 
     // ここに来るのは再試行対象（429・5xx・接続失敗・交換失敗）
@@ -278,7 +286,7 @@ export async function fetchWithRetry(
     }
 
     // 次の試行へ進む前に待つ（失敗の記録を残してから待つ）
-    notify?.({ attempt, startedAt, outcome: "failed", reason: cause });
+    notify?.({ attempt, startedAt, outcome: "failed", reason: cause, retrying: true });
     await sleep(decision.delayMs);
   }
 }
