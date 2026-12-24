@@ -1,7 +1,7 @@
 """PreToolUse フック: 実装はサブエージェントに任せる方針を強制する。
   1) 主担当(agent_id なし)がソースコードを Edit / Write / NotebookEdit するのを拒否する
   2) Agent / Task の呼び出しで、使うモデルが決まらないものを拒否する
-  3) Agent / Task の起動を、tools/batch.py で宣言した件数の内に限る
+  3) Agent / Task の起動に、tools/batch.py での並列作業の宣言を必要とする（件数は目安の下限で、超えても拒否しない）
 拒否は permissionDecision "deny" の JSON を返す。通す時と例外・不正な入力は、何も出力せず終了コード0。
 """
 
@@ -34,9 +34,6 @@ SCRATCH_DIR = None
 BATCH_RELATIVE = os.path.join(".claude", "state", "batch.json")
 BATCH_NONE_REASON = (
     "[delegate_impl] 並列作業の前に tools/batch.py start --size N --reason ... で件数を宣言してください（目安8件）。"
-)
-BATCH_FULL_REASON = (
-    "[delegate_impl] 宣言した件数（{n}）に達しています。tools/batch.py start で新しいバッチを宣言してください。"
 )
 
 EDIT_REASON = (
@@ -356,8 +353,8 @@ def load_batch(path):
 
 
 # {
-#   "責務": {"check_batch": "並列作業の件数(宣言したバッチ)の上限を判定し、通す場合は起動数を記録する"},
-#   "処理": ["状態ファイルを読む", "無い・壊れていれば宣言を促す理由を作る", "起動数が宣言数に達していれば拒否する", "それ以外は起動数を 1 増やして保存する"],
+#   "責務": {"check_batch": "並列作業の宣言(バッチ)があるかを判定し、通す場合は起動数を記録する"},
+#   "処理": ["状態ファイルを読む", "無い・壊れていれば宣言を促す理由を作る", "宣言数を超えても拒否せず、起動数を 1 増やして保存する"],
 #   "引数": {"data": "フックの入力全体", "tool_input": "ツールの入力"},
 #   "戻り値": {"reason": "拒否する場合は理由、通す場合は None"},
 #   "副作用": {"batch": "通した場合に状態ファイルの起動数を 1 増やす"}
@@ -367,8 +364,7 @@ def check_batch(data, tool_input):
     batch = load_batch(path)
     if batch is None:
         return BATCH_NONE_REASON
-    if batch["launched"] >= batch["declared"]:
-        return BATCH_FULL_REASON.format(n=batch["declared"])
+    # 宣言数は目安の下限であり、超えた起動も拒否せずに記録する
     batch["launched"] += 1
     # save_ledger は汎用の JSON 書込みとして使う（一時ファイルから差し替える）
     save_ledger(path, batch)
