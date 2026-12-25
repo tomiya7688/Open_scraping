@@ -289,7 +289,7 @@ def save_ledger(path, ledger):
 
 # {
 #   "責務": {"allowed_tiers": "今の件数で追加できる段階の一覧を求める"},
-#   "処理": ["件数の合計を求める", "段階ごとに 件数+1 が 上限+余裕 以下か調べる"],
+#   "処理": ["件数の合計を求める", "haiku は上限なしで常に使える", "sonnet・opus は 件数+1 が 上限+余裕 以下か調べる"],
 #   "引数": {"counts": "段階ごとの件数"},
 #   "戻り値": {"allowed": "使える段階名の一覧"}
 # }
@@ -297,7 +297,8 @@ def allowed_tiers(counts):
     total = sum(counts.values())
     allowed = []
     for tier, share in TIER_SHARE.items():
-        if counts[tier] + 1 <= share * (total + 1) + SLACK:
+        # haiku は基本の担当なので、配分の上限を設けない
+        if tier == "haiku" or counts[tier] + 1 <= share * (total + 1) + SLACK:
             allowed.append(tier)
     return allowed
 
