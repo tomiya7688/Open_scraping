@@ -111,12 +111,12 @@
 
 | 指標 | 式 | 0件の扱い |
 | --- | --- | --- |
-| 網羅度 `coverage` | M / G | G が 0 のときは計算せず、`status` を `failed`、理由を `empty_gold` にします。 |
-| 過剰率 `extra_rate` | (O − M) / O | O が 0 のときは `value` を 0、理由を `no_output` にします。 |
-| 精度 `precision` | 一致した組だけで `extraction-metrics` の micro precision を計算します。 | 分母が0のときは `value` を 0、理由を入れます（既存規約）。 |
+| 網羅度 `coverage` | M / G | G が 0 のときは `value` を `null`、理由を `empty_gold` にします。 |
+| 過剰率 `extra_rate` | (O − M) / O | O が 0 のときは `value` を `null`、理由を `no_output` にします。 |
+| 精度 `precision` | 一致した組だけで `extraction-metrics` の micro precision を計算します。 | 分母が0のときは `value` を `null` にし、理由を入れます。0 と書くと、計算できない値が良い値に見えるためです。 |
 | 再現率 `recall` | 全正解項目で `extraction-metrics` の micro recall を計算します。一致しなかった正解項目は、抽出値を空として扱い、そのフィールドを FN として数えます。 | 既存規約に従います。 |
 | F1 `f1` | 精度と再現率の調和平均（`extraction-metrics` の式 2TP / (2TP + FP + FN)） | 既存規約に従います。 |
-| 来歴整合率 `provenance.ok_rate` | 来歴に問題が1件も無いレコード数 / O | O が 0 のときは `value` を 0、理由を `no_records` にします。 |
+| 来歴整合率 `provenance.ok_rate` | 来歴に問題が1件も無いレコード数 / O | O が 0 のときは `value` を `null`、理由を `no_records` にします。 |
 
 設計上の選択は次のとおりです。
 
