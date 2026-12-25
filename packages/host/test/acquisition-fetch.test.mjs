@@ -197,3 +197,73 @@ test("不正な入力と注入関数の例外でも、例外を投げない", as
     assert.equal(budget.remaining(), 1);
   });
 });
+
+test("target.path に空白・改行・制御文字があれば、要求を送らず invalid_input にする", async () => {
+  await withServer([R_200], async (base, requests) => {
+    const paths = ["/a\r\nX-Injected: 1", "/a b", "/a\tb", "/a\u0000b", "/a\u007fb"];
+    for (const path of paths) {
+      const r = await fetchAcquisition({ ...base, target: { ...base.target, path } });
+      assert.equal(r.ok, false);
+      assert.equal(r.reason, "invalid_input");
+    }
+    assert.equal(requests.length, 0);
+  });
+});
+
+test("target.host に空白・タブ・改行があれば、URL が黙って除く前に invalid_input にする", async () => {
+  await withServer([R_200], async (base, requests) => {
+    const hosts = ["example.test\r\nX-Injected: 1", "example.test\t", " example.test", "exa\nmple.test"];
+    for (const host of hosts) {
+      const r = await fetchAcquisition({ ...base, target: { host, port: base.target.port } });
+      assert.equal(r.ok, false);
+      assert.equal(r.reason, "invalid_input");
+    }
+    assert.equal(requests.length, 0);
+  });
+});
+
+test("接続先の許可の拒否（no_eligible_address）は destination_denied として止め、予算を解放する", async () => {
+  await withServer([R_200], async (base, requests) => {
+    const budget = createSharedBudget(1);
+    let calls = 0;
+    const connect = async () => {
+      calls += 1;
+      return { ok: false, reason: "no_eligible_address", detail: "許可されたアドレスがありません", failures: [] };
+    };
+    const r = await fetchAcquisition({ ...base, budget, connect });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, "destination_denied");
+    assert.deepEqual(r.routeFailures, []);
+    assert.equal(calls, 1);
+    assert.equal(requests.length, 0);
+    assert.equal(budget.remaining(), 1);
+  });
+});
+
+test("予算の解放が例外を投げても、成功した応答は成功のまま返す", async () => {
+  await withServer([R_200], async (base) => {
+    const real = createSharedBudget(1);
+    const budget = {
+      reserve: (cost) => real.reserve(cost),
+      release() {
+        throw new Error("release failed");
+      },
+    };
+    const r = await fetchAcquisition({ ...base, budget });
+    assert.equal(r.ok, true);
+    assert.equal(r.route, "a");
+    assert.equal(r.response.status, 200);
+    assert.equal(r.response.body.toString(), "ok");
+  });
+});
+
+test("Retry-After が極端に大きくても、待機は 3600000 ミリ秒で切る", async () => {
+  await withServer([res("503 Busy", "", "Retry-After: 99999999999\r\n"), R_200], async (base) => {
+    const waits = [];
+    const sleep = async (ms) => waits.push(ms);
+    const r = await fetchAcquisition({ ...base, sleep, now: () => 0 });
+    assert.equal(r.ok, true);
+    assert.equal(r.route, "a");
+    assert.deepEqual(waits, [3600000]);
+  });
+});
