@@ -744,3 +744,11 @@ host に `fetchAcquisition`（packages/host/src/acquisition-fetch.ts）を追加
 - **重複の削除**: DOM の繰り返し検出を新設しかけましたが、既存の repeat-record-detector（#48）と役割が重なるため、新規分は削除しました。既存の部品を使います。
 - **試験の実行形式**: 依頼のディレクトリ指定（`node --test <dir>/`）は、この環境の Node 22 では動きません。既存の部品と同じく、ファイル指定の glob（`test/*.test.mjs`）で実行します。
 - **未実施**: 整形ツールは実行していません（リポジトリに整形の設定が見当たらないため）。独立レビューは、マージ前に行う予定です。
+
+## 45. 新しい部品の実行経路への配線（フロー例）
+
+第44節で追加した部品のうち、unit-normalizer を、フロー定義から実行できる最小の例にしました（`docs/examples/unit-normalize-flow.json`）。入力は1件の文字列で、normalize の1段だけです。
+
+- 試験（`packages/host/test/unit-normalize-flow.test.mjs`）は、`runFlow` で実行し、「12 万円」が 120000 に変換されることを確かめます。
+- フロー定義の参照は `flow.inputs.<名前>` と `nodes.<段>.outputs.<名前>` の形です（それ以外の形は解決段で拒否されます）。
+- 残りの部品（rdfa-extractor など）の配線は、同じ形のフロー例を作る形で進めます。

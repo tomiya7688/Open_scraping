@@ -1,0 +1,42 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "unit-normalize-flow",
+  "description": "価格などの数量表記を、元の値・数値・単位に分ける最小の例です（Issue #30）。入力は1件の文字列で、unit-normalizer（normalize）の1段だけです。曖昧な表記は推測せず ambiguous として返します。",
+  "inputs": {
+    "raw": {
+      "type": "open-scraping.cell-value/v1",
+      "value": "12 万円"
+    }
+  },
+  "components": {
+    "unit": {
+      "implementation": "open-scraping.unit-normalizer",
+      "contract": "open-scraping.unit-normalizer/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "normalize",
+      "component": "unit",
+      "operation": "normalize_unit",
+      "inputs": {
+        "raw": {
+          "$ref": "flow.inputs.raw"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "unit": {
+      "$ref": "nodes.normalize.outputs.result"
+    }
+  }
+}
