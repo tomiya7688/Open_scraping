@@ -4,6 +4,10 @@ const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 const NEXT_DATA_ID = "__NEXT_DATA__";
 // window 変数への代入のうち、対象として認める変数名の一覧（それ以外は無視する）
 const WINDOW_ASSIGN_RE = /\bwindow\.(__INITIAL_STATE__|__NUXT__)\s*=\s*/g;
+// 代入の有無だけを判定する用（lastIndex を持たないよう g フラグを付けない）
+const WINDOW_PROBE_RE = /\bwindow\.(__INITIAL_STATE__|__NUXT__)\s*=/;
+// 取り出す本文のバイト数の既定上限（2 MiB）
+const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 
 /*
 {
@@ -163,26 +167,38 @@ function collectWindowStates(body, states, errors) {
 {
   "責務": "取得済み HTML 文字列から、SPA の埋め込み状態を JSON として取り出す",
   "処理": [
-    "html が文字列でなければ失敗を返す",
+    "html が文字列でなければ INVALID_HTML の失敗を返す",
+    "maxBodyBytes が正の安全な整数でなければ既定の 2 MiB を使う",
     "script 要素を文書順に走査し、番号（scriptOrdinal）を振る",
+    "取り出し対象（application/json か window 代入を含む script）の本文が上限を超えたら BODY_TOO_LARGE の失敗を返す",
     "type が application/json の script は本文を JSON.parse する。id が __NEXT_DATA__ なら source_kind を next_data にする",
     "それ以外の script は本文から window.__INITIAL_STATE__ と window.__NUXT__ の代入を collectWindowStates で探す",
     "成功は states、失敗は errors へ reason 付きで記録し、全体は失敗にしない"
   ],
-  "引数": { "html": "取得済みの HTML 文字列" },
-  "戻り値": "{ ok: true, states, errors } または { ok: false, reason }",
+  "引数": {
+    "html": "取得済みの HTML 文字列",
+    "maxBodyBytes": "取り出す本文 1 件のバイト数上限（省略・null・不正値は既定の 2 MiB）"
+  },
+  "戻り値": "{ ok: true, states, errors } または { ok: false, reason, code }（code は INVALID_HTML か BODY_TOO_LARGE）",
+  "エラー": {
+    "INVALID_HTML": "html が文字列でない時",
+    "BODY_TOO_LARGE": "取り出し対象の本文が上限を超えた時（例外ではなく ok:false で返す）"
+  },
   "補足": [
     "states の要素は { source_kind, locator, value }。source_kind は next_data / application_json / window_assignment",
     "locator は script の id、window の変数名。id が無い application/json は script[番号] とする",
-    "JavaScript は実行せず、正規表現と字句的な走査だけで切り出す",
-    "失敗の理由は errors の { source_kind, locator, reason } に入る"
+    "JavaScript は実行せず、正規表現と字句的な走査だけで切り出す（JSON.parse のみ）",
+    "失敗の理由は errors の { source_kind, locator, reason } に入る",
+    "上限は取り出し対象の script 本文に対して掛ける。無関係な巨大な JavaScript では失敗しない"
   ]
 }
 */
-export function extractHydrationStates(html) {
+export function extractHydrationStates(html, maxBodyBytes) {
   if (typeof html !== "string") {
-    return { ok: false, reason: "html must be a string" };
+    return { ok: false, reason: "html must be a string", code: "INVALID_HTML" };
   }
+  // 上限の既定値扱い（null・非数・0 以下・安全でない整数は既定値）
+  const max = Number.isSafeInteger(maxBodyBytes) && maxBodyBytes > 0 ? maxBodyBytes : DEFAULT_MAX_BODY_BYTES;
   const states = [];
   const errors = [];
   // 文書順に振る script の番号（0始まり）
@@ -193,6 +209,16 @@ export function extractHydrationStates(html) {
     const body = m[2];
     const type = readAttr(attrs, "type");
     const id = readAttr(attrs, "id");
+
+    // 取り出し対象の script だけ上限を掛ける（無関係な script は対象外）
+    const isCandidate = isJsonMediaType(type) || WINDOW_PROBE_RE.test(body);
+    if (isCandidate && Buffer.byteLength(body, "utf8") > max) {
+      return {
+        ok: false,
+        reason: "script[" + scriptOrdinal + "] body exceeds maxBodyBytes (" + max + ")",
+        code: "BODY_TOO_LARGE"
+      };
+    }
 
     if (isJsonMediaType(type)) {
       const isNext = id === NEXT_DATA_ID;

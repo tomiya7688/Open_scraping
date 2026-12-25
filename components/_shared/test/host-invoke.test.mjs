@@ -353,6 +353,110 @@ const SAMPLES = {
     output: [{ id: "o1", fields: { name: "A", price: "100" } }],
     key: "name",
     provenance_issues: []
+  },
+  "image-similarity-matcher": {
+    "images": [
+      {
+        "id": "a",
+        "width": 640,
+        "height": 480,
+        "format": "jpeg",
+        "hash": "ffffffff00000000"
+      },
+      {
+        "id": "b",
+        "width": 320,
+        "height": 240,
+        "format": "png",
+        "hash": "ffffffff00000001"
+      },
+      {
+        "id": "c",
+        "width": 800,
+        "height": 600,
+        "format": "webp",
+        "hash": "0000000000ffffff"
+      }
+    ],
+    "threshold": 8,
+    "hashBits": 64
+  },
+  "rdfa-extractor": {
+    "html": "<div vocab=\"https://schema.org/\" typeof=\"Person\"><span property=\"name\">Ada Lovelace</span> <a property=\"url\" href=\"https://example.com/ada\">profile</a></div>"
+  },
+  "selector-breakage-detector": {
+    "fingerprints": [
+      {
+        "tag": "div",
+        "classes": [
+          "price"
+        ],
+        "text_hash": "h1",
+        "path": [
+          "body",
+          "main",
+          "div"
+        ]
+      },
+      {
+        "tag": "h2",
+        "classes": [
+          "title"
+        ],
+        "text_hash": "h2",
+        "path": [
+          "body",
+          "h2"
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "tag": "div",
+        "classes": [
+          "price",
+          "sale"
+        ],
+        "text_hash": "h9",
+        "path": [
+          "body",
+          "main",
+          "div"
+        ]
+      }
+    ],
+    "threshold": 0.6
+  },
+  "boilerplate-block-classifier": {
+    "blocks": [
+      {
+        "text": "ホーム | 製品 | 会社概要 | お問い合わせ",
+        "link_text_length": 26,
+        "tag": "nav"
+      },
+      {
+        "text": "この記事では、テキストブロックを本文と定型文に分ける考え方を説明します。リンク密度が低い長い段落は本文として扱われます。文字数と読みやすさの両方を見て判断します。",
+        "link_text_length": 0,
+        "tag": "p"
+      },
+      {
+        "text": "関連記事はこちら",
+        "link_text_length": 8,
+        "tag": "div"
+      },
+      {
+        "text": "© 2026 Example Inc. All rights reserved.",
+        "link_text_length": 0,
+        "tag": "footer"
+      }
+    ],
+    "thresholds": {
+      "maxLinkDensity": 0.2
+    }
+  },
+  "unit-normalizer": {
+    "raw": "1,234.5 kg",
+    "source": "表1"
   }
 };
 

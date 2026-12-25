@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { computeFieldAccuracyMetrics } from "../field-accuracy-metrics.mjs";
+import { computeFieldAccuracyMetrics, summarizeRun } from "../field-accuracy-metrics.mjs";
 
 // 不正入力の戻り値
 const INVALID = { ok: false, reason: "invalid_input" };
@@ -80,4 +80,44 @@ test("件数が多い入力でも完了し、指標が正しい", () => {
   assert.equal(r.coverage.matched, n);
   assert.equal(r.field_metrics.f1.value, 1);
   assert.equal(r.extra_rate.value, 0);
+});
+
+test("summarizeRun: status が3つの値以外（大文字・未知の値・null・数値）なら invalid_input を返す", () => {
+  const metrics = computeFieldAccuracyMetrics({ gold: [], output: [] });
+  for (const status of ["OK", "done", "", null, 1, true, ["ok"], {}]) {
+    assert.deepEqual(summarizeRun({ status, provenance_issues: 0, metrics }), INVALID, String(status));
+  }
+});
+
+test("summarizeRun: 出典の件数が0以上の整数でなければ invalid_input を返す", () => {
+  const metrics = computeFieldAccuracyMetrics({ gold: [], output: [] });
+  for (const provenance_issues of [-1, 1.5, "1", NaN, Infinity, null, [1], {}]) {
+    assert.deepEqual(
+      summarizeRun({ status: "ok", provenance_issues, metrics }),
+      INVALID,
+      String(provenance_issues)
+    );
+  }
+});
+
+test("summarizeRun: 精度指標が無い・不正な・invalid_input の結果なら invalid_input を返す", () => {
+  assert.deepEqual(summarizeRun({ status: "ok" }), INVALID);
+  assert.deepEqual(summarizeRun({ status: "ok", metrics: null }), INVALID);
+  assert.deepEqual(summarizeRun({ status: "ok", metrics: "x" }), INVALID);
+  // computeFieldAccuracyMetrics が invalid_input を返した結果をそのまま渡す
+  const invalidMetrics = computeFieldAccuracyMetrics(null);
+  assert.deepEqual(summarizeRun({ status: "ok", metrics: invalidMetrics }), INVALID);
+  // 精度の値が null でも数値でもない
+  assert.deepEqual(
+    summarizeRun({ status: "ok", metrics: { field_metrics: { precision: { value: "1" } } } }),
+    INVALID
+  );
+});
+
+test("summarizeRun: inputs が通常のオブジェクトでなければ invalid_input を返し、例外を投げない", () => {
+  const metrics = computeFieldAccuracyMetrics({ gold: [], output: [] });
+  assert.deepEqual(summarizeRun(undefined), INVALID);
+  assert.deepEqual(summarizeRun(null), INVALID);
+  assert.deepEqual(summarizeRun("ok"), INVALID);
+  assert.deepEqual(summarizeRun([{ status: "ok", metrics }]), INVALID);
 });

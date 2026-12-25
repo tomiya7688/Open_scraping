@@ -1,0 +1,67 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.boilerplate-block-classifier",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.boilerplate-block-classifier/v1",
+      "capabilities": [
+        "boilerplate_classification"
+      ],
+      "operations": [
+        {
+          "name": "classify_blocks",
+          "inputs": {
+            "blocks": {
+              "type": "open-scraping.text-blocks/v1",
+              "required": true
+            },
+            "thresholds": {
+              "type": "open-scraping.classifier-thresholds/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "labels": {
+              "type": "open-scraping.block-labels/v1",
+              "required": true
+            },
+            "thresholds": {
+              "type": "open-scraping.classifier-thresholds/v1",
+              "required": true
+            },
+            "rejected_overrides": {
+              "type": "open-scraping.rejected-overrides/v1",
+              "required": true
+            },
+            "truncated": {
+              "type": "open-scraping.truncated-flag/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}
