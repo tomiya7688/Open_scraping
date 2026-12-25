@@ -2,7 +2,8 @@ const DEFAULT_MAX_BLOCK_BYTES = 1024 * 1024;
 
 // 属性値に ld+json を持つ script タグのブロックを非貪欲に拾う正規表現
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-const TYPE_ATTR_RE = /\btype\s*=\s*(?:"\s*application\/ld\+json\s*"|'\s*application\/ld\+json\s*'|application\/ld\+json(?=[\s>\/]|$))/i;
+// TYPE_ATTR_RE は属性名 type の前に空白（または属性の先頭）を要求し、data-type などの別属性を除外する
+const TYPE_ATTR_RE = /(?:^|\s)type\s*=\s*(?:"\s*application\/ld\+json\s*"|'\s*application\/ld\+json\s*'|application\/ld\+json(?=[\s>\/]|$))/i;
 
 /**
  * {

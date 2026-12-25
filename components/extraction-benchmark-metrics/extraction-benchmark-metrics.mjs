@@ -146,9 +146,10 @@ function rangeOf(values) {
 {
   "責務": { "microAverage": "指標ごとのマイクロ平均と、その算出方法の説明を返す" },
   "処理": [
-    "全ケースに tokens があり、その合計が 0 より大きければ tokens で重み付けした平均を求める",
+    "全ケースに tokens があり、最大値が 0 より大きければ tokens で重み付けした平均を求める",
+    "重みは tokens を最大値で割った値（0〜1）にして合計するため、極端に大きい tokens でも合計がオーバーフローせず、比率は tokens 加重平均と同じになる",
     "tokens が一部でも無い場合は件数ベースの単純平均で代用し、その旨を method に書く",
-    "tokens の合計が 0 の場合も件数ベースの単純平均で代用し、その旨を method に書く"
+    "tokens の最大値が 0 の場合も件数ベースの単純平均で代用し、その旨を method に書く"
   ],
   "引数": { "entries": "使えるケースの配列（{ precision, recall, f1, tokens }）" },
   "戻り値": { "micro": "{ precision, recall, f1 } の数値", "method": "算出方法の説明文字列" }
@@ -156,14 +157,19 @@ function rangeOf(values) {
 */
 function microAverage(entries) {
   const allHaveTokens = entries.every((e) => e.tokens !== undefined);
-  const totalTokens = allHaveTokens ? entries.reduce((sum, e) => sum + e.tokens, 0) : 0;
+  // tokens を最大値で割った重み（0〜1）を使い、合計のオーバーフローを防ぐ。比率は元の tokens 加重平均と同じ
+  const maxTokens = allHaveTokens ? entries.reduce((max, e) => Math.max(max, e.tokens), 0) : 0;
 
-  if (allHaveTokens && totalTokens > 0) {
+  if (allHaveTokens && maxTokens > 0) {
+    const weights = entries.map((e) => e.tokens / maxTokens);
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
     const micro = {};
     for (const name of METRIC_NAMES) {
       let weighted = 0;
-      for (const e of entries) weighted += e[name] * e.tokens;
-      micro[name] = weighted / totalTokens;
+      entries.forEach((e, i) => {
+        weighted += e[name] * weights[i];
+      });
+      micro[name] = weighted / totalWeight;
     }
     return { micro, method: "micro: tokens 加重平均（各ケースの指標を tokens で重み付けして合算し、tokens 合計で割った値）" };
   }

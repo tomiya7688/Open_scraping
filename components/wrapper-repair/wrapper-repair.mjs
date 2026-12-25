@@ -113,31 +113,44 @@ function scoreNode(node, nodePath, fingerprint) {
 {
   "責務": "木を前順に走査し、各有効ノードを指定の関数へ渡す",
   "処理": [
+    "明示的なスタックで前順に走査する（再帰は使わず、深い木でも RangeError にしない）",
     "ノードがオブジェクトで tag が文字列でなければ、そのノードと子孫を飛ばす",
+    "訪問済みの Set で循環や共有されたノードを検出し、2 回目以降は飛ばす",
     "根から自身までのタグ配列を作り、visit に渡す",
-    "children が配列なら、その順に再帰的に走査する"
+    "children が配列なら、その順に子を積み、先頭の子から走査する"
   ],
   "引数": {
-    "node": "走査中のノード",
-    "ancestors": "親までのタグ配列",
+    "node": "走査の根となるノード",
+    "ancestors": "根から親までのタグ配列（通常は空配列）",
     "visit": "(node, nodePath) を受け取る関数"
   },
   "戻り値": {
     "なし": "visitの結果は呼び出し側で集計する"
   },
+  "例外": "例外は投げない（循環は訪問済みの Set で止める）",
   "補足": [
-    "内部用の関数。入力木は変更しない。"
+    "内部用の関数。入力木は変更しない。",
+    "結果（訪問順と各ノードのタグ配列）は再帰版と同じ"
   ]
 }
 */
 function walk(node, ancestors, visit) {
-  // 不正なノードは候補にせず、子孫も辿らない
-  if (node === null || typeof node !== "object" || typeof node.tag !== "string") return;
-  const nodePath = [...ancestors, node.tag];
-  visit(node, nodePath);
-  const children = Array.isArray(node.children) ? node.children : [];
-  for (const child of children) {
-    walk(child, nodePath, visit);
+  const visited = new Set();
+  // 各要素は [ノード, 根から自身までのタグ配列] の組。後に積んだ子を先に取り出すため、子は逆順に積む
+  const stack = [[node, ancestors]];
+  while (stack.length > 0) {
+    const [current, parentPath] = stack.pop();
+    // 不正なノードは候補にせず、子孫も辿らない
+    if (current === null || typeof current !== "object" || typeof current.tag !== "string") continue;
+    // 訪問済みのノードは循環または共有なので、再度は辿らない
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const nodePath = [...parentPath, current.tag];
+    visit(current, nodePath);
+    const children = Array.isArray(current.children) ? current.children : [];
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+      stack.push([children[i], nodePath]);
+    }
   }
 }
 

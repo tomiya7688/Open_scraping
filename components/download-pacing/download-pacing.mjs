@@ -9,7 +9,7 @@ const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 /*
 {
   "責務": "同一ホストへの次回要求の許可時刻を、最小間隔に基づいて計算する",
-  "処理": "引数を検証し、前回要求が無ければ現在時刻を許可時刻とする。前回要求がある場合は max(現在時刻, 前回要求時刻 + 最小間隔) を返す",
+  "処理": "引数を検証し、前回要求が無ければ現在時刻を許可時刻とする。前回要求がある場合は max(現在時刻, 前回要求時刻 + 最小間隔) を計算し、Number.MAX_SAFE_INTEGER で頭打ちにして有限値を保つ。待ち時間も同じ上限で頭打ちにする",
   "引数": "{ host: 空でない文字列, lastRequestAt: 前回要求時刻(ms)。無い場合は null または undefined, minIntervalMs: 0以上の有限数(ms), nowMs: 有限数(ms) }",
   "戻り値": "成功時 { ok: true, allowedAt: 許可時刻(ms), waitMs: nowMs からの待ち時間(ms) }。失敗時 { ok: false, reason: 理由文字列 }",
   "副作用": "なし",
@@ -35,9 +35,11 @@ export function nextAllowedAt({ host, lastRequestAt, minIntervalMs, nowMs } = {}
   if (!Number.isFinite(lastRequestAt)) {
     return { ok: false, reason: "last_request_at_invalid" };
   }
-  // 最小間隔を守る時刻と現在時刻の遅い方を許可時刻とする
-  const allowedAt = Math.max(nowMs, lastRequestAt + minIntervalMs);
-  return { ok: true, allowedAt, waitMs: allowedAt - nowMs };
+  // 最小間隔を守る時刻と現在時刻の遅い方を許可時刻とする。合計がオーバーフローして Infinity になるのを防ぐため上限で頭打ちにする
+  const allowedAt = Math.min(Math.max(nowMs, lastRequestAt + minIntervalMs), Number.MAX_SAFE_INTEGER);
+  // 待ち時間も極端な値で Infinity にならないよう同じ上限で頭打ちにする
+  const waitMs = Math.min(allowedAt - nowMs, Number.MAX_SAFE_INTEGER);
+  return { ok: true, allowedAt, waitMs };
 }
 
 /*

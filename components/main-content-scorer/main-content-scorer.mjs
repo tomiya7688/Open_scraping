@@ -54,6 +54,7 @@ const BOILERPLATE_TAGS = new Set(["nav", "footer", "aside", "header"]);
   },
   "補足": [
     "linkDensity は linkTextLength を trim 後の text 長で割った値とする",
+    "linkTextLength が Infinity など有限でない数値の場合は linkDensity を無限大とみなし、link_dense とする（1e9 などの有限値は従来どおり割って判定する）",
     "text が空白のみの場合は reason: empty とする",
     "ブロック自体がオブジェクトでない場合は reason: invalid_block とする"
   ]
@@ -89,8 +90,11 @@ export function scoreBlocks(blocks, { minTextLength = 25, maxLinkDensity = 0.33 
       return;
     }
     // リンク内テキストの割合がしきい値を超えるものはナビゲーション等とみなす
-    const linkTextLength = Number.isFinite(block.linkTextLength) ? block.linkTextLength : 0;
-    const linkDensity = linkTextLength / textLength;
+    // 数値だが有限でない（Infinity・NaN）リンク長は、リンク過多として扱う
+    const rawLink = block.linkTextLength;
+    const nonFiniteLink = typeof rawLink === "number" && !Number.isFinite(rawLink);
+    const linkTextLength = Number.isFinite(rawLink) ? rawLink : 0;
+    const linkDensity = nonFiniteLink ? Infinity : linkTextLength / textLength;
     if (linkDensity > maxLinkDensity) {
       dropped.push({ index, reason: "link_dense" });
       return;

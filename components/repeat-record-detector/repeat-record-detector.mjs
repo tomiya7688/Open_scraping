@@ -29,7 +29,7 @@ function signatureOf(node) {
   ],
   "引数": {
     "tree": "{tag, attrs, children, text} の根ノード",
-    "options": "{ maxDepth?: 深さ上限(既定64), maxNodes?: ノード数上限(既定10000) }"
+    "options": "{ maxDepth?: 深さ上限(既定64), maxNodes?: ノード数上限(既定10000) }。null は未指定（{}）と同じ扱い"
   },
   "戻り値": "成功: { ok:true, regions:[{ path, tag, count, signature, records:[{index, signature}] }], truncated, visited }。tree が不正なら { ok:false, reason }",
   "補足": "records の index は親の children 内の位置。入力は変更しない"
@@ -39,8 +39,10 @@ export function detectRepeats(tree, options = {}) {
   if (tree === null || typeof tree !== "object" || Array.isArray(tree) || typeof tree.tag !== "string") {
     return { ok: false, reason: "tree は {tag, children} 形式のオブジェクトである必要があります" };
   }
-  const maxDepth = Number.isInteger(options.maxDepth) && options.maxDepth >= 0 ? options.maxDepth : DEFAULT_MAX_DEPTH;
-  const maxNodes = Number.isInteger(options.maxNodes) && options.maxNodes > 0 ? options.maxNodes : DEFAULT_MAX_NODES;
+  // null の options は未指定と同じ既定値として扱う
+  const opts = options ?? {};
+  const maxDepth = Number.isInteger(opts.maxDepth) && opts.maxDepth >= 0 ? opts.maxDepth : DEFAULT_MAX_DEPTH;
+  const maxNodes = Number.isInteger(opts.maxNodes) && opts.maxNodes > 0 ? opts.maxNodes : DEFAULT_MAX_NODES;
   const regions = [];
   let visited = 0;
   let truncated = false;

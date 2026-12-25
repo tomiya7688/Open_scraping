@@ -347,6 +347,12 @@ const SAMPLES = {
       { id: "a", sourceUrl: "https://example.com/a", fetchedAt: "2026-01-01T00:00:00Z", fetchId: "f1" }
     ],
     fetches: [{ id: "f1", url: "https://example.com/a", fetchedAt: "2026-01-01T00:00:00Z" }]
+  },
+  "field-accuracy-metrics": {
+    gold: [{ id: "g1", fields: { name: "A", price: "100" } }],
+    output: [{ id: "o1", fields: { name: "A", price: "100" } }],
+    key: "name",
+    provenance_issues: []
   }
 };
 
