@@ -1,0 +1,49 @@
+# リリース時の Artifact Attestation ワークフロー（設計: docs/release-signing.md の S1）
+#
+# 目的：タグ（v*）または手動起動で、テストを通したうえで、最終成果物と SHA256SUMS に
+#       GitHub Artifact Attestation（OIDC による短期証明書、長期鍵なし）を付ける。
+#
+# 注意：現時点のリポジトリには配布用の成果物がないため、成果物を置くパス（release/）は
+#       まだ存在しない。そのため SHA256SUMS の作成と attestation の手順は、
+#       成果物のパスが存在する時だけ実行されるように if を付けている。
+#       成果物を作る手順（npm run build とアーカイブ作成）は、配布形態が決まった後に追加する。
+
+name: Release Attest
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  attest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+
+      - run: npm ci
+
+      - run: npm test
+
+      # 成果物が存在する時だけ SHA256SUMS を作る（現時点では release/ は存在しないため実行されない）。
+      - name: SHA256SUMS の作成
+        if: ${{ hashFiles('release/*') != '' }}
+        working-directory: release
+        run: sha256sum $(ls -1 | grep -v '^SHA256SUMS$') > SHA256SUMS
+
+      # 最終成果物と SHA256SUMS に attestation を付ける（成果物が存在する時だけ実行）。
+      - name: 成果物ごとの attestation 生成
+        if: ${{ hashFiles('release/*') != '' }}
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*

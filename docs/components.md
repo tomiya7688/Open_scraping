@@ -662,3 +662,14 @@ runFlow に共有予算（`shared_budget`）を渡せるようにしました。
 - core の index は shared-budget を再公開していません。そのため host は `SharedBudgetPort`（reserve と release の構造的な型）を持ち、試験だけが core の dist を相対パスで読みます。index への再公開は別の変更で扱います。
 - フロー定義（JSON）や CLI からは予算を指定できません。runFlow の引数だけです。
 - 予算を複数の実行で共有するかは、呼び出し側が同じ createSharedBudget の結果を渡すかで決まります。runFlow は予算を作りません。
+
+## 41. 第4バッチの実装（配線と敵対的試験）
+
+第4バッチでは、新規部品の実行環境への配線と、敵対的入力の試験を追加しました。
+
+- cdx-response-parser: manifest・worker・sample を追加し、host から呼べるようにしました。壊れた応答（malformed_row）は失敗（ok:false）、行の無い応答（empty）は空の成功（result: []）です。
+- 敵対的試験を追加しました: cdx-response-parser（7件）、warc-reader（gzip 系）と binary-payload-decoder（CBOR 系）（15件）、共有予算（9件）、再試行方針（5件）、HTTP 送受信（7件）。
+- リリース署名のワークフロー（.github/workflows/release-attest.yml）を追加しました（Issue 78）。タグの push と手動実行だけで動きます。この環境では GitHub Actions を実行できないため、実行は未検証です。
+- 負数や NaN の試行回数は、再試行方針では例外（TypeError・RangeError）で止まる仕様のままです。
+
+決めた理由: 壊れた CDX 応答を成功として通すと、入力の不備が結果に現れないため、失敗にしました。
