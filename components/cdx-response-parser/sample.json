@@ -1,0 +1,1 @@
+{ "operation": "parse_cdx", "inputs": { "body": "[[\"urlkey\",\"timestamp\",\"original\",\"mimetype\",\"statuscode\",\"digest\",\"length\"],[\"com,example)/\",\"20200101000000\",\"https://example.com/\",\"text/html\",\"200\",\"ABC123\",\"1024\"],[\"com,example)/a\",\"20210101120000\",\"https://example.com/a\",\"text/html\",\"404\",\"DEF456\",\"-\"]]" } }

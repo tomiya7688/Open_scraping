@@ -62,6 +62,9 @@ const SAMPLES = {
     jar: "example.com\tTRUE\t/\tTRUE\t1900000000\tsid\tsample-value",
     now: 1800000000
   },
+  "cdx-response-parser": {
+    body: '[["urlkey","timestamp","original","mimetype","statuscode","digest","length"],["com,example)/","20200101000000","https://example.com/","text/html","200","ABC123","1024"],["com,example)/a","20210101120000","https://example.com/a","text/html","404","DEF456","-"]]'
+  },
   "data-url-decoder": {
     input: "data:text/plain;base64,aGVsbG8=",
     maxBytes: 1024
