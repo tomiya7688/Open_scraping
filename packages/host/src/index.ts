@@ -16,3 +16,4 @@ export * from "./verified-egress.js";
 export * from "./http-exchange.js";
 export * from "./fetch-once.js";
 export * from "./fetch-journal.js";
+export * from "./acquisition-fetch.js";

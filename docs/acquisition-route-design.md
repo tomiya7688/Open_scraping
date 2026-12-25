@@ -1,7 +1,7 @@
 # 取得経路の capability・失敗理由・fallback の接続設計
 
 - 対象: Issue #69（取得経路の capability・失敗理由・fallback 選択の統一）
-- 状態: 設計のみ（実装は未着手）
+- 状態: 接続済み（packages/host/src/acquisition-fetch.ts）。runFlow からはまだ呼ばない（第42節）
 - 最終確認日: 2026-12-24
 - 関連: [取得経路の設計（components.md 第33節）](components.md)、[取得の1回の流れと再試行（components.md 第35節）](components.md)、[取得の恒久失敗とジャーナル記録（components.md 第37節）](components.md)
 
