@@ -9,11 +9,13 @@
 {
   "責務": "検索先ごとの件数を均等または重み付きで決定的に配分する",
   "処理": "重み省略時は全て1。重み合計で按分した床値を配り、余りは重み>0の先へ入力順に1件ずつ配る。重み合計0なら total が0の時のみ成功",
-  "引数": "total: 0以上の整数 / sources: 選択された検索先名の配列 / weights: 省略可。sourcesと同じ長さの0以上の整数配列",
+  "引数": "total: 0以上の整数 / sources: 選択された検索先名の配列 / weights: 省略可。sourcesと同じ長さの0以上の整数配列。引数全体が null なら未指定（{}）と同じ扱い",
   "戻り値": "{ ok:true, allocations:[{source,count}] } または { ok:false, reason }。合計は必ず total と一致"
 }
 */
-export function allocateEqualShares({ total, sources, weights } = {}) {
+export function allocateEqualShares(args) {
+  // 引数が null なら未指定と同じ既定値として扱う
+  const { total, sources, weights } = args ?? {};
   if (!Number.isInteger(total) || total < 0) {
     return { ok: false, reason: 'total は0以上の整数が必要です' };
   }
@@ -58,11 +60,13 @@ export function allocateEqualShares({ total, sources, weights } = {}) {
 {
   "責務": "簡単なプロファイル設定オブジェクトを作る",
   "処理": "名前の空文字・検索先の空や重複・上限の不正を検査して凍結しない単純オブジェクトを返す",
-  "引数": "name: 空でない文字列 / sources: 検索先名の配列 / perSourceLimit: 省略可。0以上の整数",
+  "引数": "name: 空でない文字列 / sources: 検索先名の配列 / perSourceLimit: 省略可。0以上の整数。引数全体が null なら未指定（{}）と同じ扱い",
   "戻り値": "{ ok:true, profile:{name,sources,perSourceLimit?} } または { ok:false, reason }"
 }
 */
-export function makeProfile({ name, sources, perSourceLimit } = {}) {
+export function makeProfile(args) {
+  // 引数が null なら未指定と同じ既定値として扱う
+  const { name, sources, perSourceLimit } = args ?? {};
   if (typeof name !== 'string' || name.trim() === '') {
     return { ok: false, reason: 'name は空でない文字列が必要です' };
   }

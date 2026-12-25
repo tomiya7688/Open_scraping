@@ -109,17 +109,20 @@ function collectText(root, maxDepth, rootDepth) {
     "origin は light（通常の木）、shadow（shadow_root の中）、frame（frame_document の中）",
     "shadow_root と frame_document の根もそれぞれ要素として列挙する",
     "循環や再訪は打ち切りであり truncated にはしない",
-    "入力は変更しない"
+    "入力は変更しない",
+    "options が null の場合は未指定と同じく既定値を使う"
   ]
 }
 */
-export function walkComposed(tree, options = {}) {
+export function walkComposed(tree, options) {
+  // options が null・未指定の場合は空オブジェクトとして扱う
+  const opts = options ?? {};
   if (!isNodeLike(tree)) {
     return { ok: false, reason: "tree は {tag, children} 形式のオブジェクトである必要があります" };
   }
-  const maxDepth = Number.isInteger(options.maxDepth) && options.maxDepth >= 0 ? options.maxDepth : DEFAULT_MAX_DEPTH;
-  const maxElements = Number.isInteger(options.maxElements) && options.maxElements > 0
-    ? options.maxElements
+  const maxDepth = Number.isInteger(opts.maxDepth) && opts.maxDepth >= 0 ? opts.maxDepth : DEFAULT_MAX_DEPTH;
+  const maxElements = Number.isInteger(opts.maxElements) && opts.maxElements > 0
+    ? opts.maxElements
     : DEFAULT_MAX_ELEMENTS;
   const elements = [];
   let truncated = false;

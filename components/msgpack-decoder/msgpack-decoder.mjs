@@ -51,11 +51,14 @@ class DecodeFailure extends Error {
 /*
 {
   "責務": { "decodeMsgpack": "バイト列の先頭から MessagePack を 1 つ復号する" },
-  "引数": { "bytes": "復号するバイト列（Uint8Array または Buffer）" },
-  "戻り値": "{ ok: true, value } または { ok: false, reason }"
+  "引数": { "bytes": "復号するバイト列（Uint8Array または Buffer）。それ以外（null を含む）は INVALID" },
+  "戻り値": "{ ok: true, value } または { ok: false, reason }",
+  "補足": "例外は投げず、型が合わない入力は ok:false にする"
 }
 */
 export function decodeMsgpack(bytes) {
+  // Uint8Array（Buffer を含む）以外は読み取る前に不正とする
+  if (!(bytes instanceof Uint8Array)) return { ok: false, reason: "INVALID" };
   // 読み取り位置を持つ状態。DataView は部分配列の開始位置も考慮して作る
   const state = {
     bytes,

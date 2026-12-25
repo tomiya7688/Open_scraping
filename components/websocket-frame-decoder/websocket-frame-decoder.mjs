@@ -13,16 +13,18 @@ const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/
 {
   "責務": { "decodeBase64Strict": "base64 文字列を厳密に検査し、Buffer に変換する" },
   "処理": [
+    "文字列でない入力（null を含む）は INVALID_BASE64 にする",
     "正規表現で base64 の形式（文字種と 4 文字単位、= パディング）を確認する",
     "形式が正しければ Buffer.from で復号する"
   ],
-  "引数": { "text": "base64 文字列" },
+  "引数": { "text": "base64 文字列。文字列以外は不正として扱う" },
   "戻り値": { "result": "形式が正しい時は { ok:true, bytes: Buffer }、不正な時は { ok:false, reason:\"INVALID_BASE64\" }" },
   "補足": [ "Buffer.from は不正文字を黙って捨てるため、先に形式を検査する" ]
 }
 */
 function decodeBase64Strict(text) {
-  if (!BASE64_PATTERN.test(text)) return { ok: false, reason: "INVALID_BASE64" };
+  // 文字列でない入力は正規表現に渡す前に不正とする（null で TypeError にしない）
+  if (typeof text !== "string" || !BASE64_PATTERN.test(text)) return { ok: false, reason: "INVALID_BASE64" };
   return { ok: true, bytes: Buffer.from(text, "base64") };
 }
 

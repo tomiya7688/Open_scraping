@@ -38,11 +38,14 @@ const TIMEOUT_PATTERN = /timeout|timed out|etimedout/i;
   },
   "補足": [
     "配列以外の入力はそれぞれ空配列として扱う",
-    "不正な経路項目は例外にせず候補から除外する"
+    "不正な経路項目は例外にせず候補から除外する",
+    "引数自体が null の場合は未指定と同じく空オブジェクトとして扱う"
   ]
 }
 */
-export function planAcquisition({ routes, required, failed } = {}) {
+export function planAcquisition(arg) {
+  // 引数が null・未指定の場合は空オブジェクトとして扱う
+  const { routes, required, failed } = arg ?? {};
   // 入力が配列でない場合は空として扱う
   const routeList = Array.isArray(routes) ? routes : [];
   const need = Array.isArray(required) ? required : [];

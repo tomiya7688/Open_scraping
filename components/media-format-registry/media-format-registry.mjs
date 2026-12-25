@@ -144,9 +144,10 @@ function normalizeMime(value) {
 /*
 {
   "責務": "codecs の指定を個々のコーデック文字列の配列にする",
-  "処理": [ "undefined と null は空配列にする", "文字列はカンマで分ける", "配列はそのまま文字列要素だけを使う", "それ以外は文字列にして 1 要素とする", "前後の空白を除き、空要素は捨てる" ],
+  "処理": [ "undefined と null は空配列にする", "文字列はカンマで分ける", "配列はそのまま文字列要素だけを使う", "それ以外は文字列にして 1 要素とする（文字列化できない値は対応外として null を返す）", "前後の空白を除き、空要素は捨てる" ],
   "引数": { "codecs": "候補の codecs（文字列・配列・任意）" },
-  "戻り値": { "tokens": "空でないコーデック文字列の配列" }
+  "戻り値": { "tokens": "空でないコーデック文字列の配列。文字列化できない値は null（対応外扱い）" },
+  "エラー": "例外は投げない（Object.create(null) など String() で変換できない値は null を返す）"
 }
 */
 function splitCodecs(codecs) {
@@ -154,7 +155,14 @@ function splitCodecs(codecs) {
   let raw;
   if (typeof codecs === "string") raw = codecs.split(",");
   else if (Array.isArray(codecs)) raw = codecs.filter((v) => typeof v === "string");
-  else raw = [String(codecs)];
+  else {
+    // 文字列化できない値（Object.create(null) など）は例外にせず、対応外として扱う
+    try {
+      raw = [String(codecs)];
+    } catch {
+      return null;
+    }
+  }
   return raw.map((s) => s.trim()).filter((s) => s !== "");
 }
 
@@ -220,7 +228,7 @@ function resolveFormat(candidate) {
 /*
 {
   "責務": "候補のコーデックが、判定された形式の対応表に全て含まれるかを判定する",
-  "処理": [ "codecs を個々の文字列に分ける", "各コーデックを正規名にする", "形式の codecs に含まれない物が 1 つでもあれば false" ],
+  "処理": [ "codecs を個々の文字列に分ける（文字列化できなければ false）", "各コーデックを正規名にする", "形式の codecs に含まれない物が 1 つでもあれば false" ],
   "引数": {
     "format": "MEDIA_FORMATS のキー",
     "codecs": "候補の codecs（任意）"
@@ -230,7 +238,10 @@ function resolveFormat(candidate) {
 */
 function codecsSupported(format, codecs) {
   const allowed = MEDIA_FORMATS[format].codecs;
-  return splitCodecs(codecs).every((token) => allowed.includes(canonicalCodec(token)));
+  const tokens = splitCodecs(codecs);
+  // 文字列化できない codecs は対応外とする
+  if (tokens === null) return false;
+  return tokens.every((token) => allowed.includes(canonicalCodec(token)));
 }
 
 /*

@@ -124,12 +124,12 @@ function toExcluded(record, reason) {
 {
   "責務": { "classifyRecord": "1 件の応答記録を JSON または GraphQL に分類し、取り出す" },
   "処理": [
-    "2xx 以外は NON_2XX_STATUS として除外する",
-    "復号後のサイズが 1MiB を超えれば BODY_TOO_LARGE として除外する",
-    "POST かつ JSON の本文が query を持つなら graphql として operationName と variables を取り出す",
-    "JSON の Content-Type なら json として値を取り出す",
+    "先に Content-Type を見て、JSON でない応答は対象外として何も返さない（サイズとステータスも見ない）",
+    "JSON の応答に対して、2xx 以外は NON_2XX_STATUS として除外する",
+    "JSON の応答で、復号後のサイズが 1MiB を超えれば BODY_TOO_LARGE として除外する",
     "解析に失敗した JSON は INVALID_JSON として除外する",
-    "それ以外の Content-Type は対象外として何も返さない"
+    "POST かつ JSON の本文が query を持つなら graphql として operationName と variables を取り出す",
+    "それ以外の JSON は json として値を取り出す"
   ],
   "引数": { "record": "{ url, method, status, content_type, body_base64 } の記録" },
   "戻り値": "{ kind:'response', response } か { kind:'excluded', excluded } か null（対象外）",
@@ -137,6 +137,9 @@ function toExcluded(record, reason) {
 }
 */
 function classifyRecord(record) {
+  // JSON でも GraphQL でもない応答は、サイズとステータスに関係なく対象外にする
+  if (!isJsonMediaType(record.content_type)) return null;
+
   if (!isSuccessStatus(record.status)) {
     return { kind: "excluded", excluded: toExcluded(record, "NON_2XX_STATUS") };
   }
@@ -145,8 +148,6 @@ function classifyRecord(record) {
   if (body.length > MAX_BODY_BYTES) {
     return { kind: "excluded", excluded: toExcluded(record, "BODY_TOO_LARGE") };
   }
-
-  if (!isJsonMediaType(record.content_type)) return null;
 
   const parsed = parseJsonBody(body);
   if (!parsed.ok) {

@@ -110,10 +110,13 @@ function judgeItem(item, rules) {
   "責務": "取得済み項目の内製品質フィルター。項目ごとに keep / reject を判定する",
   "処理": "items が配列か、rules が仕様どおりかを確認する。項目を入力順に judgeItem で評価し、keep の id と reject の {id, reason} を入力順に集める。元の項目は変更しない",
   "引数": "items: [{ id, text?, bytes? }] の配列 / rules: { minLength?, maxLength?, minReadableRatio?, minBytes?, maxBytes? }（省略可）",
-  "戻り値": "{ ok: true, kept: [id], rejected: [{ id, reason }] }。items が配列でない、または rules が不正なら { ok: false, reason }。項目単位の不正は rejected の invalid_item"
+  "戻り値": "{ ok: true, kept: [id], rejected: [{ id, reason }] }。items が配列でない、または rules が不正なら { ok: false, reason }。項目単位の不正は rejected の invalid_item",
+  "補足": "引数自体が null の場合は未指定と同じく空オブジェクトとして扱い、items_not_array で失敗を返す"
 }
 */
-export function judgeQuality({ items, rules } = {}) {
+export function judgeQuality(arg) {
+  // 引数が null・未指定の場合は空オブジェクトとして扱う
+  const { items, rules } = arg ?? {};
   if (!Array.isArray(items)) {
     return { ok: false, reason: "items_not_array" };
   }
