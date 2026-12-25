@@ -724,3 +724,23 @@ host に `fetchAcquisition`（packages/host/src/acquisition-fetch.ts）を追加
 - 接続の時間切れは other になります。connectVerifiedTarget の結果に、時間切れを表す値が無いためです。
 - リダイレクト（3xx）は追わず、成功として返します。
 - runFlow からはまだ呼んでいません。
+
+## 44. 第6バッチの実装（抽出・判定の部品を7件追加）
+
+第6バッチでは、未実装だった Issue の部品を、部品ごとのフォルダに閉じて追加しました。すべて標準ライブラリだけで書き、外部への通信は行いません。共有ファイルは lead が統合しました。
+
+| 部品 | Issue | 内容 |
+|------|-------|------|
+| rdfa-extractor | #47 | RDFa（property・typeof・content 等）を、出典の要素パス付きのレコードにする。vocab は展開しない |
+| unit-normalizer | #30 | 「12 万円」「1,234.5 kg」等を、元の値・数値・単位に分ける。曖昧なものは推測せず ambiguous にする |
+| image-similarity-matcher | #36 | 知覚ハッシュのハミング距離で類似画像をまとめる。閾値の既定は 8。不正な画像が1件でもあれば全体を ok:false にする |
+| selector-breakage-detector | #53 | 保存済みの fingerprint と現在の候補を比べ、壊れたものを返す。重みは tag 0.4・classes 0.3・path 0.3、閾値の既定は 0.6 |
+| boilerplate-block-classifier | #49 | リンク密度・文字数・タグで、テキストブロックを本文・定型文・不明に分ける。判定理由を必ず返す |
+| hydration-state-extractor | #56 | script 内の埋め込み状態（JSON として解析できるもの）だけを取り出す。JS は実行しない。本文の上限は既定 2 MiB |
+| field-accuracy-metrics（追加） | #84 | `summarizeRun` で、精度の指標と出典の不整合から総合状態（ok・partial・failed）を返す |
+
+### 44.1 判断の記録
+
+- **重複の削除**: DOM の繰り返し検出を新設しかけましたが、既存の repeat-record-detector（#48）と役割が重なるため、新規分は削除しました。既存の部品を使います。
+- **試験の実行形式**: 依頼のディレクトリ指定（`node --test <dir>/`）は、この環境の Node 22 では動きません。既存の部品と同じく、ファイル指定の glob（`test/*.test.mjs`）で実行します。
+- **未実施**: 整形ツールは実行していません（リポジトリに整形の設定が見当たらないため）。独立レビューは、マージ前に行う予定です。

@@ -67,3 +67,66 @@ test("同じ window 変数への複数代入を全て取り出す", () => {
   assert.equal(result.states.length, 2);
   assert.deepEqual(result.states.map((s) => s.value), [{ x: 1 }, { y: 2 }]);
 });
+
+// 目的: JavaScript として実行されてしまう形（関数呼び出し・式・算術）の右辺は states に入らないこと
+test("JS として実行される形の右辺は取り出さない", () => {
+  const cases = [
+    "window.__INITIAL_STATE__ = (function () { return { a: 1 }; })();",
+    "window.__INITIAL_STATE__ = { a: 1 + 1 };",
+    "window.__INITIAL_STATE__ = { \"a\": (() => { throw new Error('x'); })() };",
+    "window.__NUXT__ = fetch('/api').then(r => r.json());"
+  ];
+  for (const body of cases) {
+    const result = extractHydrationStates("<script>" + body + "</script>");
+    assert.equal(result.ok, true, body);
+    assert.deepEqual(result.states, [], body);
+  }
+});
+
+// 目的: 本文が上限を超えた取り出し対象の script は ok:false（BODY_TOO_LARGE）になり、例外にならないこと
+test("2 MiB を超える JSON 本文は BODY_TOO_LARGE の ok:false になる", () => {
+  const big = "\"" + "a".repeat(2 * 1024 * 1024) + "\"";
+  const result = extractHydrationStates('<script type="application/json" id="big">' + big + "</script>");
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "BODY_TOO_LARGE");
+  assert.equal(typeof result.reason, "string");
+});
+
+// 目的: 取り出し対象でない巨大な JavaScript は上限の判定に掛からないこと
+test("取り出し対象でない巨大な script は ok:false にしない", () => {
+  const result = extractHydrationStates("<script>" + "var x = 1;".repeat(300_000) + "</script>");
+  assert.deepEqual(result, { ok: true, states: [], errors: [] });
+});
+
+// 目的: maxBodyBytes に null・負数・小数・文字列を渡した時は既定の 2 MiB として扱うこと
+test("maxBodyBytes の不正値は既定の 2 MiB として扱う", () => {
+  const small = '<script type="application/json" id="s">{"a":1}</script>';
+  const big = '<script type="application/json" id="b">"' + "a".repeat(2 * 1024 * 1024) + '"</script>';
+  for (const bad of [null, undefined, -1, 0, 1.5, "10", NaN]) {
+    const ok = extractHydrationStates(small, bad);
+    assert.equal(ok.ok, true, String(bad));
+    assert.equal(ok.states.length, 1, String(bad));
+    assert.equal(extractHydrationStates(big, bad).code, "BODY_TOO_LARGE", String(bad));
+  }
+});
+
+// 目的: 明示した maxBodyBytes で上限を変えられ、上限ちょうどの本文は通すこと
+test("明示した maxBodyBytes の境界で判定する", () => {
+  const body = '{"a":1}';
+  const html = '<script type="application/json" id="x">' + body + "</script>";
+  const size = Buffer.byteLength(body, "utf8");
+  assert.equal(extractHydrationStates(html, size).ok, true);
+  const over = extractHydrationStates(html, size - 1);
+  assert.equal(over.ok, false);
+  assert.equal(over.code, "BODY_TOO_LARGE");
+});
+
+// 目的: 壊れた入力の組み合わせでも例外を投げず、結果オブジェクトを返すこと
+test("どんな入力でも例外を投げない", () => {
+  const htmls = ["<script", "</script>", "<script>window.__NUXT__ = [", "<script type=application/json id=x>{}</script>", "\u0000<script>\uFFFF</script>"];
+  for (const html of htmls) {
+    for (const max of [undefined, null, 0, 1]) {
+      assert.doesNotThrow(() => extractHydrationStates(html, max), html);
+    }
+  }
+});

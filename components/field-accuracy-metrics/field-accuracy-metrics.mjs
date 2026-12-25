@@ -345,3 +345,88 @@ export function computeFieldAccuracyMetrics(inputs) {
     }
   };
 }
+
+// 実行の総合状態として許される status の値
+const RUN_STATUSES = ["ok", "partial", "failed"];
+
+/*
+{
+  "責務": "実行の status が許される3つの値のいずれかかを判定する",
+  "処理": "文字列であり、RUN_STATUSES に含まれるかを確かめる",
+  "引数": { "status": "判定する値" },
+  "戻り値": "許される値なら true、それ以外は false"
+}
+*/
+function isRunStatus(status) {
+  return typeof status === "string" && RUN_STATUSES.includes(status);
+}
+
+/*
+{
+  "責務": "出典の不整合の件数が0以上の整数かを判定する",
+  "処理": "Number.isInteger で整数かを確かめ、0以上なら true を返す",
+  "引数": { "count": "判定する件数" },
+  "戻り値": "0以上の整数なら true、それ以外は false"
+}
+*/
+function isIssueCount(count) {
+  return Number.isInteger(count) && count >= 0;
+}
+
+/*
+{
+  "責務": "精度指標の戻り値から精度の値を読めるかを判定する",
+  "処理": "metrics が通常のオブジェクトで、field_metrics.precision が { value } を持ち、value が null か数値なら true を返す。invalid_input の戻り値は false になる",
+  "引数": { "metrics": "computeFieldAccuracyMetrics の戻り値" },
+  "戻り値": "精度の値を読めれば true、それ以外は false"
+}
+*/
+function hasPrecision(metrics) {
+  if (!isPlainObject(metrics) || !isPlainObject(metrics.field_metrics)) return false;
+  const p = metrics.field_metrics.precision;
+  return isPlainObject(p) && (p.value === null || typeof p.value === "number");
+}
+
+/*
+{
+  "責務": "実行の状態（status）・出典の不整合の件数・精度指標から、総合状態（ok・partial・failed）を1つ決める",
+  "処理": [
+    "inputs と各項目の形を検証し、不正なら invalid_input を返す",
+    "status が省略された場合は ok として扱う",
+    "判定の根拠を集める（status が failed または partial、出典の不整合が1件以上、精度の値が null）",
+    "status が failed なら failed とする",
+    "根拠が1つでもあれば partial とする",
+    "根拠が無ければ ok とする"
+  ],
+  "引数": {
+    "inputs": "{ status（省略可。ok・partial・failed のいずれか）, provenance_issues（省略可。出典の不整合の件数。0以上の整数、省略時 0）, metrics（必須。computeFieldAccuracyMetrics の戻り値）}"
+  },
+  "戻り値": "{ ok: true, state（ok・partial・failed のいずれか）, reasons（判定の根拠の文字列の配列）}。不正入力は { ok: false, reason: \"invalid_input\" }",
+  "エラー": "status が3つの値以外、件数が0以上の整数でない、metrics が精度指標を持たない場合は invalid_input を返す。例外は投げない",
+  "補足": "精度指標は field_metrics.precision の値を使い、分母0で value が null の場合は partial とする。外部通信とファイル書込は行わない"
+}
+*/
+export function summarizeRun(inputs) {
+  if (!isPlainObject(inputs)) return INVALID_INPUT;
+  const status = inputs.status === undefined ? "ok" : inputs.status;
+  const issueCount = inputs.provenance_issues === undefined ? 0 : inputs.provenance_issues;
+  if (!isRunStatus(status) || !isIssueCount(issueCount) || !hasPrecision(inputs.metrics)) {
+    return INVALID_INPUT;
+  }
+
+  // 判定の根拠を集める（failed は最優先で state を決めるため、根拠にも残す）
+  const reasons = [];
+  if (status === "failed") reasons.push("status_failed");
+  if (status === "partial") reasons.push("status_partial");
+  if (issueCount > 0) reasons.push("provenance_issues");
+  if (inputs.metrics.field_metrics.precision.value === null) reasons.push("precision_unavailable");
+
+  // failed を最優先し、根拠が残れば partial、無ければ ok にする
+  let state = "ok";
+  if (status === "failed") {
+    state = "failed";
+  } else if (reasons.length > 0) {
+    state = "partial";
+  }
+  return { ok: true, state, reasons };
+}

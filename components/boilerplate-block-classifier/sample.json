@@ -1,0 +1,11 @@
+{
+  "blocks": [
+    { "text": "ホーム | 製品 | 会社概要 | お問い合わせ", "link_text_length": 26, "tag": "nav" },
+    { "text": "この記事では、テキストブロックを本文と定型文に分ける考え方を説明します。リンク密度が低い長い段落は本文として扱われます。文字数と読みやすさの両方を見て判断します。", "link_text_length": 0, "tag": "p" },
+    { "text": "関連記事はこちら", "link_text_length": 8, "tag": "div" },
+    { "text": "© 2026 Example Inc. All rights reserved.", "link_text_length": 0, "tag": "footer" }
+  ],
+  "thresholds": {
+    "maxLinkDensity": 0.2
+  }
+}
