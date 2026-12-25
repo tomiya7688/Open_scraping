@@ -673,3 +673,25 @@ runFlow に共有予算（`shared_budget`）を渡せるようにしました。
 - 負数や NaN の試行回数は、再試行方針では例外（TypeError・RangeError）で止まる仕様のままです。
 
 決めた理由: 壊れた CDX 応答を成功として通すと、入力の不備が結果に現れないため、失敗にしました。
+
+## 42. 取得経路と取得処理の接続（Issue #82・#69）
+
+host に `fetchAcquisition`（packages/host/src/acquisition-fetch.ts）を追加しました。経路の選択・接続・GET・再試行・次の経路への切り替えを1つの流れにまとめます。
+
+| 決定 | 理由 |
+| --- | --- |
+| 既存の selectRoute・connectVerifiedTarget・exchangeHttpGet・decideRetry を直接つなぐ | fetchWithRetry は再試行を内部で行うため、試行ごとの予算の予約を挟めないため |
+| 403 と 451 は blocked、他の HTTP エラーは http_error、応答の時間切れは timeout、残りは other とする | [取得経路の設計](acquisition-route-design.md) 3.2 の対応表に従うため |
+| blocked 以外の失敗でも次の経路へ進み、同じ経路は1回の取得で1度だけ選ぶ | 設計 4.3 に従い、切り替えの回数を経路の数までに抑えるため |
+| 予算は試行ごとに1を予約し、試行が終わったら解放する。再試行の待機中は持たない | 待っている取得が、他の取得の枠を塞がないようにするため |
+| 予算切れ（budget_exhausted）と許可の拒否（destination_denied）は、経路の失敗に記録せず取得を止める | 経路を替えても直らないため |
+| ジャーナルは開始と終了の2件だけにする。完了の記録には status・attempts・routeId・routeFailures を入れる | 第37節の決定に合わせ、本文とヘッダを残さないため |
+| 例外は投げず、不正な入力は invalid_input、想定外の例外は internal_error で返す | 呼び出し側が戻り値だけで判定できるようにするため |
+
+制限は次のとおりです。
+
+- 全経路が同じ接続先へ HTTP の GET を送ります。経路ごとの接続先と、browser などの別の取得方法は未対応です。
+- 失敗したときの routeFailures は戻り値だけに入ります。ExecutionJournal の failed は出力を持てないため、記録には残りません。
+- 接続の時間切れは other になります。connectVerifiedTarget の結果に、時間切れを表す値が無いためです。
+- リダイレクト（3xx）は追わず、成功として返します。
+- runFlow からはまだ呼んでいません。
