@@ -1,0 +1,45 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "hydration-state-flow",
+  "description": "取得済み HTML に埋め込まれた hydration 状態（__NEXT_DATA__ や window への代入）を取り出す最小の例です。入力は1件の HTML 文字列で、hydration-state-extractor（extract_hydration_states）の1段だけです。個々の状態の解析失敗は errors に入り、フロー全体は成功のままです。",
+  "inputs": {
+    "html": {
+      "type": "open-scraping.html-document/v1",
+      "value": "<html><head><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"title\":\"sample\"}}}</script><script>window.__INITIAL_STATE__ = {\"items\":[1,2]};</script></head><body></body></html>"
+    }
+  },
+  "components": {
+    "hydration": {
+      "implementation": "open-scraping.hydration-state-extractor",
+      "contract": "open-scraping.hydration-state-extractor/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "extract",
+      "component": "hydration",
+      "operation": "extract_hydration_states",
+      "inputs": {
+        "html": {
+          "$ref": "flow.inputs.html"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "states": {
+      "$ref": "nodes.extract.outputs.states"
+    },
+    "errors": {
+      "$ref": "nodes.extract.outputs.errors"
+    }
+  }
+}

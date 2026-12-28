@@ -1,0 +1,56 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "boilerplate-block-flow",
+  "description": "テキストブロックを本文・定型文・不明に分類する最小の例です。入力は blocks（text-blocks/v1）と thresholds（classifier-thresholds/v1）で、boilerplate-block-classifier（classify_blocks）の1段だけです。sample.json と同じ入力を使い、分類結果 labels を出力します。",
+  "inputs": {
+    "blocks": {
+      "type": "open-scraping.text-blocks/v1",
+      "value": [
+        { "text": "ホーム | 製品 | 会社概要 | お問い合わせ", "link_text_length": 26, "tag": "nav" },
+        { "text": "この記事では、テキストブロックを本文と定型文に分ける考え方を説明します。リンク密度が低い長い段落は本文として扱われます。文字数と読みやすさの両方を見て判断します。", "link_text_length": 0, "tag": "p" },
+        { "text": "関連記事はこちら", "link_text_length": 8, "tag": "div" },
+        { "text": "© 2026 Example Inc. All rights reserved.", "link_text_length": 0, "tag": "footer" }
+      ]
+    },
+    "thresholds": {
+      "type": "open-scraping.classifier-thresholds/v1",
+      "value": {
+        "maxLinkDensity": 0.2
+      }
+    }
+  },
+  "components": {
+    "classifier": {
+      "implementation": "open-scraping.boilerplate-block-classifier",
+      "contract": "open-scraping.boilerplate-block-classifier/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "classify",
+      "component": "classifier",
+      "operation": "classify_blocks",
+      "inputs": {
+        "blocks": {
+          "$ref": "flow.inputs.blocks"
+        },
+        "thresholds": {
+          "$ref": "flow.inputs.thresholds"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "labels": {
+      "$ref": "nodes.classify.outputs.labels"
+    }
+  }
+}

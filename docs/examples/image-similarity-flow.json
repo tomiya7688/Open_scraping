@@ -1,0 +1,60 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "image-similarity-flow",
+  "description": "画像類似度マッチャー（image-similarity-matcher）を実行経路（runFlow）に配線する最小の例です。入力は画像メタ情報の一覧・閾値・ハッシュ長で、match 操作の1段だけです。ハミング距離が閾値以下の画像を同じグループにまとめ、groups として返します。",
+  "inputs": {
+    "images": {
+      "type": "open-scraping.image-meta-list/v1",
+      "value": [
+        { "id": "a", "width": 640, "height": 480, "format": "jpeg", "hash": "ffffffff00000000" },
+        { "id": "b", "width": 320, "height": 240, "format": "png", "hash": "ffffffff00000001" },
+        { "id": "c", "width": 800, "height": 600, "format": "webp", "hash": "0000000000ffffff" }
+      ]
+    },
+    "threshold": {
+      "type": "open-scraping.hamming-threshold/v1",
+      "value": 8
+    },
+    "hashBits": {
+      "type": "open-scraping.hash-bits/v1",
+      "value": 64
+    }
+  },
+  "components": {
+    "matcher": {
+      "implementation": "open-scraping.image-similarity-matcher",
+      "contract": "open-scraping.image-similarity-matcher/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "match",
+      "component": "matcher",
+      "operation": "match",
+      "inputs": {
+        "images": {
+          "$ref": "flow.inputs.images"
+        },
+        "threshold": {
+          "$ref": "flow.inputs.threshold"
+        },
+        "hashBits": {
+          "$ref": "flow.inputs.hashBits"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "groups": {
+      "$ref": "nodes.match.outputs.groups"
+    }
+  }
+}
