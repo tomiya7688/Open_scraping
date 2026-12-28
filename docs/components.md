@@ -752,3 +752,20 @@ host に `fetchAcquisition`（packages/host/src/acquisition-fetch.ts）を追加
 - 試験（`packages/host/test/unit-normalize-flow.test.mjs`）は、`runFlow` で実行し、「12 万円」が 120000 に変換されることを確かめます。
 - フロー定義の参照は `flow.inputs.<名前>` と `nodes.<段>.outputs.<名前>` の形です（それ以外の形は解決段で拒否されます）。
 - 残りの部品（rdfa-extractor など）の配線は、同じ形のフロー例を作る形で進めます。
+
+## 46. 残りの部品の実行経路への配線（フロー例5件）
+
+第45節の方式で、残りの新規部品5件を、フロー定義から `runFlow` で実行できるようにしました。各部品は、フロー例（`docs/examples/<名前>-flow.json`）と試験（`packages/host/test/<名前>-flow.test.mjs`）の組です。
+
+| 部品 | 段（node） | 操作 | 出力 |
+| --- | --- | --- | --- |
+| rdfa-extractor（#47） | extract | extract_rdfa | items・truncated |
+| image-similarity-matcher（#36） | match | match | groups |
+| boilerplate-block-classifier（#49） | classify | classify_blocks | labels |
+| selector-breakage-detector（#53） | detect | detect_breakage | breakage |
+| hydration-state-extractor（#56） | extract | extract_hydration_states | states・errors |
+
+- 各試験は、`runFlow` が成功し、段が succeeded になり、出力が期待どおりであることを確かめます。期待値は、部品のコードと sample.json から手計算した値です。
+- hydration-state-extractor の sample.json は、操作を含むラッパーではなく `{ html, expected }` の形だったため、html を入力に入れました。
+- 判断: フロー例は、部品ごとに1段だけの最小の形にしました（複数段の連結は、次の作業で扱います）。理由は、配線の正しさを段ごとに切り分けるためです。
+- 未実施: `field-accuracy-metrics`（#84）の summarizeRun は、段の操作として公開されていないため、今回は配線していません。

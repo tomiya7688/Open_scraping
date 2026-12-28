@@ -1,0 +1,61 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "selector-breakage-flow",
+  "description": "保存済みの要素指紋と現在の候補要素を比べ、セレクタが壊れたかを判定する最小の例です。入力は指紋・候補・閾値で、selector-breakage-detector（detect_breakage）の1段だけです。sample.json と同じ入力を使います。",
+  "inputs": {
+    "fingerprints": {
+      "type": "open-scraping.selector-fingerprints/v1",
+      "value": [
+        { "tag": "div", "classes": ["price"], "text_hash": "h1", "path": ["body", "main", "div"] },
+        { "tag": "h2", "classes": ["title"], "text_hash": "h2", "path": ["body", "h2"] }
+      ]
+    },
+    "candidates": {
+      "type": "open-scraping.selector-candidates/v1",
+      "value": [
+        { "tag": "div", "classes": ["price", "sale"], "text_hash": "h9", "path": ["body", "main", "div"] }
+      ]
+    },
+    "threshold": {
+      "type": "open-scraping.selector-threshold/v1",
+      "value": 0.6
+    }
+  },
+  "components": {
+    "breakage": {
+      "implementation": "open-scraping.selector-breakage-detector",
+      "contract": "open-scraping.selector-breakage-detector/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "detect",
+      "component": "breakage",
+      "operation": "detect_breakage",
+      "inputs": {
+        "fingerprints": {
+          "$ref": "flow.inputs.fingerprints"
+        },
+        "candidates": {
+          "$ref": "flow.inputs.candidates"
+        },
+        "threshold": {
+          "$ref": "flow.inputs.threshold"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "breakage": {
+      "$ref": "nodes.detect.outputs.result"
+    }
+  }
+}
