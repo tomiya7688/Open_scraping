@@ -20,7 +20,7 @@ SOURCE_EXTENSIONS = tuple(
 # model の指定が必須になる汎用の型(None は subagent_type の省略)
 GENERIC_TYPES = (None, "", "general-purpose", "claude")
 # モデル別の配分上限(比率)。合計に対する各段階の取り分
-TIER_SHARE = {"haiku": 0.80, "sonnet": 0.18, "opus": 0.02}
+TIER_SHARE = {"haiku": 0.95, "sonnet": 0.05, "opus": 0.0}
 # 組み込みの実装担当の型と、その型が使う段階
 TIER_BY_TYPE = {"implementer": "haiku", "implementer-sonnet": "sonnet", "implementer-opus": "opus"}
 # 比率の判定に足す余裕(件数)
@@ -298,7 +298,13 @@ def allowed_tiers(counts):
     allowed = []
     for tier, share in TIER_SHARE.items():
         # haiku は基本の担当なので、配分の上限を設けない
-        if tier == "haiku" or counts[tier] + 1 <= share * (total + 1) + SLACK:
+        if tier == "haiku":
+            allowed.append(tier)
+            continue
+        # 配分が0の段階（opus）は、余裕の件数にも関わらず使わせない
+        if share <= 0:
+            continue
+        if counts[tier] + 1 <= share * (total + 1) + SLACK:
             allowed.append(tier)
     return allowed
 
