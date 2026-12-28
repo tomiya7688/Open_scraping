@@ -9,3 +9,6 @@ coverage/
 
 # サブエージェントの配分の台帳(端末ごとの状態)
 .claude/state/
+
+# Python の検査で出る生成物
+__pycache__/
