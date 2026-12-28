@@ -1,9 +1,11 @@
 """並列作業の件数を宣言・確認・終了する補助コマンド（標準ライブラリのみ）。
 
 使い方:
-  python3 tools/batch.py start --size N --reason "理由"  : N 件のバッチを宣言する（N が 8 未満なら理由が必要）
+  python3 tools/batch.py start --size N --reason "内容" [--shortfall "根拠"]
+                                                         : N 件のバッチを宣言する。N が 8 未満なら --shortfall で、候補が 8 件に届かない根拠が必要
+  python3 tools/batch.py end [--short-ok "理由"]          : バッチを閉じる。宣言より少ない起動で閉じるには --short-ok の理由が必要
   python3 tools/batch.py status                          : 今のバッチの状態を表示する
-  python3 tools/batch.py end                             : バッチを閉じる（状態ファイルを削除する）
+
 状態は .claude/state/batch.json に保存する（git 管理外）。
 フック .claude/hooks/delegate_impl.py が同じファイルを読み、宣言の無い Agent 起動を拒否する。宣言の件数は目安の下限で、超えても拒否しない。
 終了コード: 0=成功 / 2=引数または状態ファイルの不正。
@@ -21,6 +23,8 @@ DEFAULT_SIZE = 8
 BATCH_RELATIVE = os.path.join(".claude", "state", "batch.json")
 # 入力や状態の不正を表す終了コード
 EXIT_ERROR = 2
+# 宣言した件数を起動せずに閉じる時の理由の最低限の長さ（空白だけの理由を防ぐ）
+MIN_REASON_CHARS = 4
 NO_BATCH_TEXT = "バッチ無し"
 
 
@@ -127,14 +131,18 @@ def parse_size(text):
 
 # {
 #   "責務": {"cmd_start": "件数を宣言して新しいバッチを開始する"},
-#   "処理": ["8 未満なら理由が空でないか確かめる", "開いたバッチが残っていないか確かめる", "状態ファイルに宣言を書く"],
-#   "引数": {"size": "宣言する件数", "reason": "8 未満で宣言する理由"},
+#   "処理": ["8 未満なら --shortfall に、候補が 8 件に届かない根拠が書かれているか確かめる", "開いたバッチが残っていないか確かめる", "状態ファイルに宣言を書く"],
+#   "引数": {"size": "宣言する件数", "reason": "バッチの内容", "shortfall": "8 未満で宣言する根拠"},
 #   "戻り値": {"code": "終了コード（成功 0、拒否 2）"},
 #   "副作用": {"file": "状態ファイルを作る"}
 # }
-def cmd_start(size, reason):
-    if size < DEFAULT_SIZE and not reason.strip():
-        print("目安（" + str(DEFAULT_SIZE) + "件）より少ない宣言には --reason で理由が必要です。", file=sys.stderr)
+def cmd_start(size, reason, shortfall=""):
+    if size < DEFAULT_SIZE and len(shortfall.strip()) < MIN_REASON_CHARS:
+        print(
+            "実装の並列は " + str(DEFAULT_SIZE) + " 件が基準です。"
+            "それより少なく宣言するには --shortfall で、候補が " + str(DEFAULT_SIZE) + " 件に届かない根拠を書いてください。",
+            file=sys.stderr,
+        )
         return EXIT_ERROR
     path = state_path(project_root())
     try:
@@ -153,7 +161,7 @@ def cmd_start(size, reason):
             file=sys.stderr,
         )
         return EXIT_ERROR
-    write_state(path, {"declared": size, "launched": 0, "reason": reason})
+    write_state(path, {"declared": size, "launched": 0, "reason": reason, "shortfall": shortfall.strip()})
     print("バッチを開始しました: 宣言 " + str(size) + " 件")
     return 0
 
@@ -186,13 +194,13 @@ def cmd_status():
 
 
 # {
-#   "責務": {"cmd_end": "バッチを閉じて状態ファイルを削除する"},
-#   "処理": ["状態ファイルが無ければ「バッチ無し」と表示する", "起動が宣言に届いていなければ、宣言と起動の件数を表示する", "壊れた状態ファイルは回復のため削除する", "状態ファイルを削除する"],
-#   "引数": {},
-#   "戻り値": {"code": "終了コード（常に 0）"},
+#   "責務": {"cmd_end": "バッチを閉じて状態ファイルを削除する。宣言した件数を起動せずに閉じることを防ぐ"},
+#   "処理": ["状態ファイルが無ければ「バッチ無し」と表示する", "壊れた状態ファイルは回復のため削除する", "起動が宣言に届いていて --short-ok が無ければ拒否する", "届いていない理由を --short-ok に書いた場合だけ閉じる"],
+#   "引数": {"short_ok": "宣言に届かないまま閉じる理由（任意）"},
+#   "戻り値": {"code": "終了コード（閉じれば 0、拒否は 2）"},
 #   "副作用": {"file": "状態ファイルを削除する"}
 # }
-def cmd_end():
+def cmd_end(short_ok=""):
     path = state_path(project_root())
     if not os.path.exists(path):
         print(NO_BATCH_TEXT)
@@ -205,13 +213,18 @@ def cmd_end():
         os.remove(path)
         return 0
     if current["launched"] < current["declared"]:
-        print(
-            "宣言 "
-            + str(current["declared"])
-            + " 件に対して起動 "
-            + str(current["launched"])
-            + " 件です。"
-        )
+        if len(short_ok.strip()) < MIN_REASON_CHARS:
+            print(
+                "宣言 "
+                + str(current["declared"])
+                + " 件に対して起動 "
+                + str(current["launched"])
+                + " 件です。残りを起動してから閉じてください。"
+                + "やむを得ず閉じるなら --short-ok に理由を書いてください。",
+                file=sys.stderr,
+            )
+            return EXIT_ERROR
+        print("宣言に届かずに閉じます（理由: " + short_ok.strip() + "）")
     os.remove(path)
     print("バッチを閉じました。")
     return 0
@@ -228,15 +241,17 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("start", help="件数を宣言してバッチを開始する")
     start.add_argument("--size", type=parse_size, required=True, help="宣言する件数（1 以上の整数）")
-    start.add_argument("--reason", default="", help="8 未満で宣言する場合の理由")
+    start.add_argument("--reason", default="", help="バッチの内容")
+    start.add_argument("--shortfall", default="", help="8 未満で宣言する場合の、候補が足りない根拠")
     sub.add_parser("status", help="今のバッチの状態を表示する")
-    sub.add_parser("end", help="バッチを閉じる")
+    end = sub.add_parser("end", help="バッチを閉じる")
+    end.add_argument("--short-ok", default="", help="宣言に届かないまま閉じる場合の理由")
     args = parser.parse_args()
     if args.command == "start":
-        return cmd_start(args.size, args.reason)
+        return cmd_start(args.size, args.reason, args.shortfall)
     if args.command == "status":
         return cmd_status()
-    return cmd_end()
+    return cmd_end(args.short_ok)
 
 
 if __name__ == "__main__":
