@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.rdfa-extractor",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.rdfa-extractor/v1",
+      "capabilities": [
+        "rdfa_extraction"
+      ],
+      "operations": [
+        {
+          "name": "extract_rdfa",
+          "inputs": {
+            "html": {
+              "type": "open-scraping.html-document/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "items": {
+              "type": "open-scraping.rdfa-items/v1",
+              "required": true
+            },
+            "truncated": {
+              "type": "open-scraping.truncated-flag/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.data-url-decoder",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.data-url-decoder/v1",
+      "capabilities": [
+        "data_url_decoding"
+      ],
+      "operations": [
+        {
+          "name": "decode",
+          "inputs": {
+            "input": {
+              "type": "open-scraping.data-url/v1",
+              "required": true
+            },
+            "maxBytes": {
+              "type": "open-scraping.byte-limit/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.decoded-data-url/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

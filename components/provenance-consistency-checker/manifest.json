@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.provenance-consistency-checker",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.provenance-consistency-checker/v1",
+      "capabilities": [
+        "provenance_consistency_check"
+      ],
+      "operations": [
+        {
+          "name": "check_consistency",
+          "inputs": {
+            "records": {
+              "type": "open-scraping.provenance-records/v1",
+              "required": true
+            },
+            "fetches": {
+              "type": "open-scraping.provenance-fetches/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.provenance-consistency-result/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

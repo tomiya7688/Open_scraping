@@ -1,0 +1,6 @@
+{
+  "operation": "extract_microdata",
+  "inputs": {
+    "html": "<div itemscope itemtype=\"https://schema.org/Person\"><span itemprop=\"name\">Ada Lovelace</span> <a itemprop=\"url\" href=\"https://example.com/ada\">profile</a></div>"
+  }
+}

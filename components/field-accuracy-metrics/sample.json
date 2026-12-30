@@ -1,0 +1,17 @@
+{
+  "operation": "compute",
+  "inputs": {
+    "gold": [
+      { "id": "g1", "fields": { "name": "りんご", "price": "100" } },
+      { "id": "g2", "fields": { "name": "みかん", "price": "50" } }
+    ],
+    "output": [
+      { "id": "o1", "fields": { "name": "りんご", "price": "100" } },
+      { "id": "o2", "fields": { "name": "バナナ", "price": "30" } }
+    ],
+    "key": "name",
+    "provenance_issues": [
+      { "record_id": "o2", "code": "source_missing" }
+    ]
+  }
+}

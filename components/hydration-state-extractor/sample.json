@@ -1,0 +1,11 @@
+{
+  "html": "<html><head><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"title\":\"sample\"}}}</script><script>window.__INITIAL_STATE__ = {\"items\":[1,2]};</script></head><body></body></html>",
+  "expected": {
+    "ok": true,
+    "states": [
+      { "source_kind": "next_data", "locator": "__NEXT_DATA__", "value": { "props": { "pageProps": { "title": "sample" } } } },
+      { "source_kind": "window_assignment", "locator": "__INITIAL_STATE__", "value": { "items": [1, 2] } }
+    ],
+    "errors": []
+  }
+}

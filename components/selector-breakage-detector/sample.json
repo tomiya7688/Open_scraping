@@ -1,0 +1,1 @@
+{ "operation": "detect_breakage", "inputs": { "fingerprints": [ { "tag": "div", "classes": ["price"], "text_hash": "h1", "path": ["body", "main", "div"] }, { "tag": "h2", "classes": ["title"], "text_hash": "h2", "path": ["body", "h2"] } ], "candidates": [ { "tag": "div", "classes": ["price", "sale"], "text_hash": "h9", "path": ["body", "main", "div"] } ], "threshold": 0.6 } }

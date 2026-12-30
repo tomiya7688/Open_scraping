@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.output-writer",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.output-writer/v1",
+      "capabilities": [
+        "text_output_generation"
+      ],
+      "operations": [
+        {
+          "name": "render",
+          "inputs": {
+            "format": {
+              "type": "open-scraping.output-format/v1",
+              "required": true
+            },
+            "records": {
+              "type": "open-scraping.source-records/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.output-text/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

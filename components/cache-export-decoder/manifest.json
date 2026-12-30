@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.cache-export-decoder",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.cache-export-decoder/v1",
+      "capabilities": [
+        "cache_export_decoding"
+      ],
+      "operations": [
+        {
+          "name": "decode_entries",
+          "inputs": {
+            "entries": {
+              "type": "open-scraping.cache-export-entries/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "entries": {
+              "type": "open-scraping.cache-export-rows/v1",
+              "required": true
+            },
+            "warnings": {
+              "type": "open-scraping.cache-export-warnings/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

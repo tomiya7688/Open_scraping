@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.websocket-frame-decoder",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.websocket-frame-decoder/v1",
+      "capabilities": [
+        "websocket_frame_decoding"
+      ],
+      "operations": [
+        {
+          "name": "decode_frames",
+          "inputs": {
+            "bytes": {
+              "type": "open-scraping.websocket-frame-bytes/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "frames": {
+              "type": "open-scraping.websocket-frames/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

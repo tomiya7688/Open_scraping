@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.cdx-response-parser",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.cdx-response-parser/v1",
+      "capabilities": [
+        "cdx_parsing"
+      ],
+      "operations": [
+        {
+          "name": "parse_cdx",
+          "inputs": {
+            "body": {
+              "type": "open-scraping.cdx-json-text/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.cdx-records/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

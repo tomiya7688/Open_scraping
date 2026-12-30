@@ -1,0 +1,45 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "rdfa-extractor-flow",
+  "description": "HTML から RDFa を抽出する最小の例です。入力は1件の HTML 文書で、rdfa-extractor（extract_rdfa）の1段だけです。抽出結果は items（RDFa の項目）と truncated（打ち切りの有無）として返します。",
+  "inputs": {
+    "html": {
+      "type": "open-scraping.html-document/v1",
+      "value": "<div vocab=\"https://schema.org/\" typeof=\"Person\"><span property=\"name\">Ada Lovelace</span> <a property=\"url\" href=\"https://example.com/ada\">profile</a></div>"
+    }
+  },
+  "components": {
+    "rdfa": {
+      "implementation": "open-scraping.rdfa-extractor",
+      "contract": "open-scraping.rdfa-extractor/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "extract",
+      "component": "rdfa",
+      "operation": "extract_rdfa",
+      "inputs": {
+        "html": {
+          "$ref": "flow.inputs.html"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "items": {
+      "$ref": "nodes.extract.outputs.items"
+    },
+    "truncated": {
+      "$ref": "nodes.extract.outputs.truncated"
+    }
+  }
+}

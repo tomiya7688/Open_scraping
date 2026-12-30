@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.cookie-jar-redactor",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.cookie-jar-redactor/v1",
+      "capabilities": [
+        "cookie_jar_redaction"
+      ],
+      "operations": [
+        {
+          "name": "summarize_jar",
+          "inputs": {
+            "jar": {
+              "type": "open-scraping.cookie-jar-text/v1",
+              "required": true
+            },
+            "now": {
+              "type": "open-scraping.cookie-jar-now/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "cookies": {
+              "type": "open-scraping.cookie-jar-summary/v1",
+              "required": true
+            },
+            "warnings": {
+              "type": "open-scraping.cookie-jar-warnings/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

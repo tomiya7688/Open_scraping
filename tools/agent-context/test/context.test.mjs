@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -32,7 +32,7 @@ const validHandoff = () => ({
 test("security: traversal, hidden data and non-text paths are not context sources", async () => {
   for (const path of [
     "../secrets.md", "/tmp/secrets.md", ".env", ".env.production",
-    "node_modules/private.md", "dist/index.js", "README.md/../private.md",
+    "node_modules/private.md", "NODE_MODULES/private.md", "DIST/index.js", "dist/index.js", "README.md/../private.md",
     "docs\\private.md", "credentials/password.md", "keys.pem"
   ]) {
     assert.throws(() => safePath(path), /path|source/i, path);
@@ -49,6 +49,10 @@ test("security: traversal, hidden data and non-text paths are not context source
       await symlink(join(root, "AGENTS.md"), join(root, "link.md"));
       await assert.rejects(() => readSource(root, "link.md"), /eligible/);
     }
+    await mkdir(join(root, "dist"));
+    await writeFile(join(root, "dist", "hidden.md"), "hidden");
+    await symlink(join(root, "dist"), join(root, "alias"), process.platform === "win32" ? "junction" : "dir");
+    await assert.rejects(() => readSource(root, "alias/hidden.md"), /Blocked/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -1,0 +1,6 @@
+{
+  "operation": "extract_rdfa",
+  "inputs": {
+    "html": "<div vocab=\"https://schema.org/\" typeof=\"Person\"><span property=\"name\">Ada Lovelace</span> <a property=\"url\" href=\"https://example.com/ada\">profile</a></div>"
+  }
+}

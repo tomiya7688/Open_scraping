@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.network-response-normalizer",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.network-response-normalizer/v1",
+      "capabilities": [
+        "network_response_normalization"
+      ],
+      "operations": [
+        {
+          "name": "normalize_responses",
+          "inputs": {
+            "records": {
+              "type": "open-scraping.network-response-records/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "responses": {
+              "type": "open-scraping.normalized-network-responses/v1",
+              "required": true
+            },
+            "excluded": {
+              "type": "open-scraping.network-response-exclusions/v1",
+              "required": false
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.field-accuracy-metrics",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.field-accuracy-metrics/v1",
+      "capabilities": [
+        "field_accuracy_metrics"
+      ],
+      "operations": [
+        {
+          "name": "compute",
+          "inputs": {
+            "gold": {
+              "type": "open-scraping.field-accuracy-gold/v1",
+              "required": true
+            },
+            "output": {
+              "type": "open-scraping.field-accuracy-output/v1",
+              "required": true
+            },
+            "key": {
+              "type": "open-scraping.field-accuracy-key/v1",
+              "required": false
+            },
+            "provenance_issues": {
+              "type": "open-scraping.field-accuracy-provenance-issues/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.field-accuracy-report/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

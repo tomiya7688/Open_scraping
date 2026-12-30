@@ -1,0 +1,145 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "product-compare-flow",
+  "description": "一般向けの商品比較フローです（Issue #41）。入力は商品候補 records（byte-items/v1。bytes は name・price・url の JSON を base64 にしたもの）です。内製の exact-duplicate-filter（detect）で完全一致の重複を除き、flow-item-bridge で kept の ID 配列を取り出し、record-projector で kept の項目だけを選び、flow-item-bridge で quality-items/v1 に変換して、quality-filter（judge）で商品名の読取可否を確認する直列の nodes です。おすすめ選別や外部サイトへの検索は含みません。",
+  "inputs": {
+    "records": {
+      "type": "open-scraping.byte-items/v1",
+      "value": [
+        {
+          "id": "p1",
+          "name": "静音メカニカルキーボード 茶軸",
+          "price": 18000,
+          "url": "https://example.com/item/1",
+          "bytes": "eyJuYW1lIjoi6Z2Z6Z+z44Oh44Kr44OL44Kr44Or44Kt44O844Oc44O844OJIOiMtui7uCIsInByaWNlIjoxODAwMCwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pdGVtLzEifQ=="
+        },
+        {
+          "id": "p2",
+          "name": "静音メカニカルキーボード 茶軸",
+          "price": 18000,
+          "url": "https://example.com/item/1",
+          "bytes": "eyJuYW1lIjoi6Z2Z6Z+z44Oh44Kr44OL44Kr44Or44Kt44O844Oc44O844OJIOiMtui7uCIsInByaWNlIjoxODAwMCwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pdGVtLzEifQ=="
+        },
+        {
+          "id": "p3",
+          "name": "静音メカニカルキーボード 赤軸",
+          "price": 15800,
+          "url": "https://example.com/item/2",
+          "bytes": "eyJuYW1lIjoi6Z2Z6Z+z44Oh44Kr44OL44Kr44Or44Kt44O844Oc44O844OJIOi1pOi7uCIsInByaWNlIjoxNTgwMCwidXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9pdGVtLzIifQ=="
+        }
+      ]
+    }
+  },
+  "components": {
+    "exact_dedupe": {
+      "implementation": "open-scraping.exact-duplicate-filter",
+      "contract": "open-scraping.exact-duplicate-filter/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    },
+    "quality_check": {
+      "implementation": "open-scraping.quality-filter",
+      "contract": "open-scraping.quality-filter/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    },
+    "bridge": {
+      "implementation": "open-scraping.flow-item-bridge",
+      "contract": "open-scraping.flow-item-bridge/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    },
+    "projector": {
+      "implementation": "open-scraping.record-projector",
+      "contract": "open-scraping.record-projector/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "detect",
+      "component": "exact_dedupe",
+      "operation": "detect",
+      "inputs": {
+        "items": {
+          "$ref": "flow.inputs.records"
+        }
+      }
+    },
+    {
+      "id": "kept_ids",
+      "component": "bridge",
+      "operation": "extract_kept_ids",
+      "inputs": {
+        "result": {
+          "$ref": "nodes.detect.outputs.result"
+        }
+      }
+    },
+    {
+      "id": "to_records",
+      "component": "bridge",
+      "operation": "bytes_to_records",
+      "inputs": {
+        "items": {
+          "$ref": "flow.inputs.records"
+        }
+      }
+    },
+    {
+      "id": "project",
+      "component": "projector",
+      "operation": "project_records",
+      "inputs": {
+        "records": {
+          "$ref": "nodes.to_records.outputs.records"
+        },
+        "ids": {
+          "$ref": "nodes.kept_ids.outputs.ids"
+        }
+      }
+    },
+    {
+      "id": "to_quality",
+      "component": "bridge",
+      "operation": "records_to_quality_items",
+      "inputs": {
+        "records": {
+          "$ref": "nodes.project.outputs.selected"
+        }
+      }
+    },
+    {
+      "id": "judge",
+      "component": "quality_check",
+      "operation": "judge",
+      "inputs": {
+        "items": {
+          "$ref": "nodes.to_quality.outputs.items"
+        },
+        "rules": {
+          "type": "open-scraping.quality-rules/v1",
+          "value": {
+            "minLength": 1,
+            "minReadableRatio": 0.9
+          }
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "deduped": {
+      "$ref": "nodes.detect.outputs.result"
+    },
+    "quality": {
+      "$ref": "nodes.judge.outputs.kept"
+    }
+  }
+}

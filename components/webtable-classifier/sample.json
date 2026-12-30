@@ -1,0 +1,1 @@
+{ "operation": "classify_table", "inputs": { "rows": [ ["name", "price"], ["apple", "100"], ["pear", "200"] ], "hasTh": true } }

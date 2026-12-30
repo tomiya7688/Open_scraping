@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.render-capture-decoder",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.render-capture-decoder/v1",
+      "capabilities": [
+        "render_capture_inspection"
+      ],
+      "operations": [
+        {
+          "name": "inspect_capture",
+          "inputs": {
+            "data_base64": {
+              "type": "open-scraping.render-capture-data/v1",
+              "required": true
+            },
+            "mime": {
+              "type": "open-scraping.render-capture-mime/v1",
+              "required": false
+            },
+            "max_base64_length": {
+              "type": "open-scraping.render-capture-max-length/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "format": {
+              "type": "open-scraping.render-capture-format/v1",
+              "required": true
+            },
+            "width": {
+              "type": "open-scraping.render-capture-width/v1",
+              "required": true
+            },
+            "height": {
+              "type": "open-scraping.render-capture-height/v1",
+              "required": true
+            },
+            "mismatch": {
+              "type": "open-scraping.render-capture-mismatch/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

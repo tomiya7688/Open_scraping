@@ -1,0 +1,1 @@
+{ "operation": "match_fingerprint", "inputs": { "fingerprints": [ { "tag": "div", "classes": ["price"], "text": "100", "path": ["body", "div"] } ], "candidates": [ { "tag": "p", "classes": ["note"], "text": "memo", "path": ["body", "p"] }, { "tag": "div", "classes": ["price"], "text": "100", "path": ["body", "div"] } ], "minScore": 0.6 } }

@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.image-similarity-matcher",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.image-similarity-matcher/v1",
+      "capabilities": [
+        "image_similarity_matching"
+      ],
+      "operations": [
+        {
+          "name": "match",
+          "inputs": {
+            "images": {
+              "type": "open-scraping.image-meta-list/v1",
+              "required": true
+            },
+            "threshold": {
+              "type": "open-scraping.hamming-threshold/v1",
+              "required": false
+            },
+            "hashBits": {
+              "type": "open-scraping.hash-bits/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "groups": {
+              "type": "open-scraping.image-groups/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

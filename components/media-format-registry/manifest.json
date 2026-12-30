@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.media-format-registry",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.media-format-registry/v1",
+      "capabilities": [
+        "media_format_classification"
+      ],
+      "operations": [
+        {
+          "name": "classify_media",
+          "inputs": {
+            "candidate": {
+              "type": "open-scraping.media-candidate/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "classification": {
+              "type": "open-scraping.media-classification/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

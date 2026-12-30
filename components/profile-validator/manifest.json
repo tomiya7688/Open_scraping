@@ -1,0 +1,67 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.profile-validator",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.profile-validator/v1",
+      "capabilities": [
+        "profile_validation"
+      ],
+      "operations": [
+        {
+          "name": "validate_profile",
+          "inputs": {
+            "profile": {
+              "type": "open-scraping.profile-document/v1",
+              "required": true
+            },
+            "catalog": {
+              "type": "open-scraping.profile-catalog/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "valid": {
+              "type": "open-scraping.profile-valid/v1",
+              "required": true
+            },
+            "unknown_component_ids": {
+              "type": "open-scraping.profile-unknown-component-ids/v1",
+              "required": true
+            },
+            "unknown_operations": {
+              "type": "open-scraping.profile-unknown-operations/v1",
+              "required": true
+            },
+            "duplicate_component_ids": {
+              "type": "open-scraping.profile-duplicate-component-ids/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

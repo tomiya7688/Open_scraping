@@ -1,0 +1,6 @@
+{
+  "operation": "parse_hls",
+  "inputs": {
+    "text": "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXTINF:9.009,\nsegment0.ts\n#EXTINF:9.009,\nsegment1.ts\n#EXT-X-ENDLIST\n"
+  }
+}

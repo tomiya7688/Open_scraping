@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.meta-search-merger",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.meta-search-merger/v1",
+      "capabilities": [
+        "meta_search_merge"
+      ],
+      "operations": [
+        {
+          "name": "merge_results",
+          "inputs": {
+            "lists": {
+              "type": "open-scraping.search-result-lists/v1",
+              "required": true
+            },
+            "k": {
+              "type": "open-scraping.rrf-k/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "merged": {
+              "type": "open-scraping.merged-search-results/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

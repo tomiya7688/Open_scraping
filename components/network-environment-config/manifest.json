@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.network-environment-config",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.network-environment-config/v1",
+      "capabilities": [
+        "network_environment_config"
+      ],
+      "operations": [
+        {
+          "name": "normalize_network_config",
+          "inputs": {
+            "config": {
+              "type": "open-scraping.network-environment-config/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "normalized": {
+              "type": "open-scraping.network-environment-config/v1",
+              "required": true
+            },
+            "warnings": {
+              "type": "open-scraping.network-environment-warnings/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.msgpack-decoder",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.msgpack-decoder/v1",
+      "capabilities": [
+        "msgpack_decoding"
+      ],
+      "operations": [
+        {
+          "name": "decode_msgpack",
+          "inputs": {
+            "bytes": {
+              "type": "open-scraping.base64-bytes/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "value": {
+              "type": "open-scraping.msgpack-value/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "schema_version": "0.1",
+  "kind": "component-manifest",
+  "id": "open-scraping.acquisition-router",
+  "version": "0.1.0",
+  "protocol": {
+    "name": "open-scraping.component-rpc",
+    "version": "1"
+  },
+  "contracts": [
+    {
+      "id": "open-scraping.acquisition-router/v1",
+      "capabilities": [
+        "acquisition_route_selection",
+        "failure_normalization"
+      ],
+      "operations": [
+        {
+          "name": "plan",
+          "inputs": {
+            "routes": {
+              "type": "open-scraping.acquisition-routes/v1",
+              "required": true
+            },
+            "required": {
+              "type": "open-scraping.capability-list/v1",
+              "required": true
+            },
+            "failed": {
+              "type": "open-scraping.route-id-list/v1",
+              "required": false
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.acquisition-plan/v1",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "normalize_failure",
+          "inputs": {
+            "raw": {
+              "type": "open-scraping.failure-raw/v1",
+              "required": true
+            }
+          },
+          "outputs": {
+            "result": {
+              "type": "open-scraping.failure-code/v1",
+              "required": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "permissions": [],
+  "cancellation": {
+    "mode": "cooperative",
+    "grace_ms": 100
+  },
+  "runtime": {
+    "transport": "stdio-jsonrpc",
+    "command": "node",
+    "args": [
+      "worker.mjs"
+    ]
+  }
+}

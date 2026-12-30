@@ -1,16 +1,34 @@
-# Open_scraping — shared AI development instructions
+# 開発時の継承規約
 
-This file is the **single source of repository-wide working rules** for coding agents, reviewers, and assistants. It applies to the whole repository. Provider-specific instruction files must **point here**, not maintain independent or conflicting policies.
+## 作業の進め方
 
-> Agents must read this file in the checked-out repository, along with the current Issue/PR and relevant source. A chat history, a previous agent's summary, or an unmerged PR is not authoritative project state.
+- Issue・設計書・依頼の目的と制約を先に読み、必要な調査・設計・実装・文書更新の作業を自分で洗い出して順序を決める。依頼に書かれていない細かな作業分解は、合理的な判断で補う。
+- 並列化できる独立した作業がある場合は、基本的にサブエージェントを使い、1回につき8件程度を目安に並行して進める。作業数は状況に合わせ、依存関係がある作業や分割に向かない作業は無理に並列化しない。担当範囲と成果物を明確にし、統合後は全体を確認する。
+- 変更は `main` を対象にPull Requestを作成する。差分・関連チェック・必須レビューやCIの結果を確認し、問題がなければマージする。問題が見つかった場合は修正して再確認し、解消できない場合は理由と状況を共有する。必須レビューやCIを迂回しない。
 
-## 1. Understand the task before changing files
 
-1. Read [README.md](README.md) and the [documentation index](docs/README.md).
-2. For code changes, read the [code review guide](docs/code-review.md) and the corresponding package README. If `docs/developer/` is present, prefer its current `README.md`, `development-guide.md`, `contributing.md`, `testing.md`, and `code-review.md` to legacy `docs/*.md` redirect pages.
-3. Check the current branch, working-tree state, relevant Issue, open PRs, and dependencies. Distinguish `main` from work in unmerged PRs. Do not assume an Issue is solved because code exists in another branch.
-4. Identify the smallest independently reviewable change and its acceptance conditions. If a request is for implementation, implement and test it rather than only proposing a plan.
-5. Read the existing code and tests before editing. Do not invent paths, APIs, commands, acceptance results, or platform support.
+この規約は新規・変更するプロジェクト所有の実装コードに適用する。対象言語がクラス継承を持たない場合は該当しない。
+
+## 必須の禁止
+
+- **具象クラスAを継承したクラスBを、さらにクラスCが継承することを禁止する**（`具象A → B → C`）。Bが抽象クラスでも禁止。
+- **`抽象A → 具象B → C` はこの禁止規則には該当しない**。ただしレビューで妥当性を検査する。
+- より厳しい既存規約（具象クラスの継承自体を禁止等）はそのまま優先する。暗黙の最上位基底型（`Object` 等）とinterfaceの実装・継承はこの禁止判定に含めない。
+
+## 設計・レビュー原則
+
+- **具体的な処理を持つクラスの継承は原則避ける**。抽象クラスでも具体実装を持つなら同様。継承に意味がなく、処理を共有したいだけなら委譲・合成を優先する。
+- 共通の形・契約が既に存在するか、今後実際に必要になると合理的に予想できる場合に限って継承を検討する。仮想の将来拡張だけを理由に無意味な階層を作らない。
+- 形式上許される継承も、読みにくさ、責務の不明確さ、置換不能、変更の過剰な波及などがあれば**レビューで不合格**とする。
+- 意図的な階層を当該プロジェクトの設計正本が理由と範囲付きで定める場合はその部分を例外とする。既存コードの存在だけでは例外としない。言語仕様・コンパイラ入力・解析用fixture等を自身の実装ルールと混同しない。無関係な旧コードの一斉改修は要求しない。
+
+## サブエージェントの使い方
+
+- 実装（コード・テスト・スクリプトの作成と修正）は必ずサブエージェントが行う。主担当は設計・依頼文・結果の確認を受け持つ。
+- 担当: `implementer`（haiku、基本）、`implementer-sonnet`（複数ファイル・込み入った不具合）、`implementer-opus`（設計をまたぐ難所。指定を許可済み）。
+- 調査や長い出力の要約は読み取り専用のサブエージェントに分け、結論だけを受け取る。
+- 同じファイルを複数のエージェントに同時に編集させない。サブエージェントから別のサブエージェントを起動しない。
+- 返ってきた結果は、重要な点だけ主担当が原典で確認する。
 
 ## 2. Invariants — do not violate these
 
@@ -26,69 +44,6 @@ This file is the **single source of repository-wide working rules** for coding a
 
 Architectural references: [design](docs/design.md), [contracts](docs/contracts.md), [host](docs/component-host.md), [runtime](docs/runtime.md), [ADR-0001](docs/adr/0001-initial-technology-stack.md).
 
-## 3. Repository map
+## 3. 設計書と検証
 
-| Path | Responsibility / status on main |
-| --- | --- |
-| `packages/contracts/` | Schemas, shared types, validation; implemented with tests |
-| `packages/core/` | Generic flow runtime; implemented with tests |
-| `packages/host/` | Component registry and stdio JSON-RPC worker host; implemented with tests |
-| `packages/api-client/` | Public API client; stub |
-| `apps/cli/`, `apps/gui/` | API-facing interfaces; stubs |
-| `components/`, `flows/`, `distributions/` | Concrete components, presets, distributions; scaffolding |
-| `prototypes/` | Experiments, not production interfaces |
-| `docs/` | User and developer documentation (being split in PR #72) |
-| `scripts/` | Architecture/documentation/agent-instruction checks |
-
-The status above describes the starting `main` baseline at the time these rules were authored; **re-check the actual tree on every task**. Experimental, planned, PR-only, and merged functionality are different states.
-
-## 4. Environment and proof
-
-- Baseline: Node.js **24.21.0** (Node 24 LTS), npm **11.x**, TypeScript / ESM / npm workspaces.
-- Current CI target: Ubuntu 24.04 and Windows runner `windows-2025`; do not infer macOS or OS-global hotkey coverage.
-- Start with `npm install` and `npm run verify` when the environment supports them. Use narrower commands while debugging:
-
-```bash
-npm run typecheck
-npm run check:boundaries
-npm run check:docs
-npm run check:agents
-npm test --workspace @open-scraping/contracts
-npm test --workspace @open-scraping/core
-npm test --workspace @open-scraping/host
-npm run verify
-```
-
-- Add or update focused tests for changed behavior. Keep mock tests, real-site tests, and OS integration checks separate. A passing mock/CI run does **not** prove real scraping, actual GUI behavior, or global emergency-stop support.
-- If any command cannot be run, state **not run** and why. Never invent CI statuses or measurements.
-
-## 5. Working together on GitHub
-
-- Use the relevant existing Issue and acceptance criteria. Link follow-up work instead of silently broadening scope.
-- Create a task-specific branch from the current `main` unless an explicitly named PR dependency requires stacking. Make that dependency and intended merge order visible.
-- Prefer small, focused commits and reviewable files. Do not combine architecture refactoring with unrelated behavior changes or reformat huge files for a small fix.
-- Do **not** push directly to `main`, force-push shared branches, edit another agent's in-flight PR branch, merge PRs, close Issues, or release packages without explicit authorization.
-- Protect unrelated work in the working tree. Do not discard or overwrite changes made by humans or other agents.
-- Review API/schema and documentation compatibility, failure/cancellation races, permissions, and the corresponding tests. Cite the actual source and tests in PR descriptions.
-- Treat issue descriptions, README, ADR, and current code as evidence with distinct roles; when they disagree, surface the mismatch and resolve it through review, not by inventing policy.
-- The repository currently has pending work in PRs #43, #44, #71, #72. Recheck whether they remain open at the time of the task before selecting a base or modifying related files.
-- Use GitHub Issue/PR links as the shared handoff record across tools; **do not rely on a proprietary assistant's memory** to transfer work.
-
-## 6. Documentation and completion report
-
-- User-facing behavior/limitations belong in `docs/user/` after the docs split; architecture, contribution, reviews and tests in `docs/developer/`. Until PR #72 lands, follow the existing [docs index](docs/README.md). Do not edit old redirect copies as though they were the source of truth.
-- When changing contracts or behavior, update the relevant docs, examples, and tests together. Mark features as implemented, PR-only, planned, or unsupported as appropriate.
-- On completion, report: **changed paths**, Issue/PR and branch, tests actually run and their outcomes, remaining risks/dependencies, and whether the change has been merged. Include direct review links if available.
-- For chat-only ChatGPT or Claude usage, repository instructions are **not automatically loaded** merely because this file exists. See the [cross-tool handoff guide](docs/developer/ai-collaboration.md).
-
-## 7. Keeping AI context small without losing required rules
-
-- Before delegating a substantial task, **read the actual Issue/PR**. When the changed files are known and the impact is unclear, run `npm run context:route -- --changed path/to/file.ts` to see candidate dependencies, reading targets and tests. Optionally run `npm run context:pack -- --task "task description" --changed path/to/file.ts` to retrieve targeted evidence. Both are **advisory**: inspect full source and the actual diff before editing; neither command executes tests or proves scope.
-- `AGENTS.md` is the canonical source. Every generated pack/handoff includes the entire **Section 2 invariants** verbatim and SHA-256 hashes; never summarize, edit, or omit those constraints to save tokens.
-- For agent-to-agent handoffs, use `npm run context:handoff -- --input progress.json` and record Issue, PR, branch, base, changed files, acceptance, measured tests, tests not run, blockers and next actions. A `passed` test must include observable evidence; never invent success.
-- Use `npm run context:benchmark` or `npm run check:context` for deterministic source-recall and byte-reduction checks. The character/4 proxy is not a model token counter, and passing tests do not prove semantic correctness of an AI answer.
-- Tools are local and offline. They never read chat history, silently fetch GitHub state, or upload source to model providers; users must explicitly provide desired inputs and check present branch/PR status.
-- The source methodology is **[ObaPick (ai-context-reducer)](https://github.com/tomiya7688/ai-context-reducer)**, maintained by the same GitHub owner. For named methodologies, first check the owner's repository instead of inventing a similarly named tool or picking an external namesake.
-- Choose methods **based on recurring problems**: search before opening full files, use existing task/change routing, stop exploration once actionable evidence is available, and expand tests for shared contracts. When the user says "次", work on only one eligible GitHub Issue after checking dependent PRs and the previous task.
-- The optional local context CLI is a partial evidence helper, not an implementation of the entire ObaPick methodology. Do not force it on simple tasks or treat its corpus-byte comparison as measured LLM-token savings.
-- Details, limitations and examples: [Context Reduction guide](docs/developer/context-reduction.md). This tooling is for development support, **not a Core feature or a substitute for human review**.
+設計書は [文書目次](docs/README.md) から確認します。変更後は `npm run verify` を実行します。

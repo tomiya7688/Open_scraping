@@ -38,6 +38,16 @@
 
 設計文書より先にコードレビューを行う場合は、[コードレビューガイド](code-review.md)から開始してください。現在の実装範囲、読む順番、アーキテクチャ不変条件、テスト対応をまとめています。
 
+## 精度・取得量・利用者セキュリティの技術設計
+
+- [横断設計の入口](developer/reliability/README.md)：設計の決定・未決定と実装順序
+- [実装可能なモジュール構成とRun処理順序](developer/reliability/implementation-blueprint.md)
+- [版付きデータ・権限・Operation契約案](developer/reliability/contract-model.md)
+- [通信先検証・OS隔離・秘密管理・非常停止の強制設計](developer/reliability/security-enforcement.md)
+- [精度・1万件負荷・敵対的入力の検証プロトコル](developer/reliability/verification-protocol.md)
+
+これらは **実装・実機検証前の技術設計**。仕様を決めるための文書であり、機能が動作済み・セキュリティ検証済みという意味ではありません。開発者向け文書分割PR #72がマージされた場合は、その索引にも追加する。
+
 ## 文書
 
 | 文書 | 内容 |
@@ -55,8 +65,15 @@
 | [最小収集フロー例](examples/site-search.json) | 検索・取得・保存・出力の部品を接続する構成 |
 | [入力支援・選別付きの例](examples/site-search-with-extensions.json) | 同じフロー形式に任意の解釈・選別ノードを追加 |
 | [Webを使わない処理の例](examples/local-processing.json) | ブラウザ・検索部品なしで自作処理を接続する契約例 |
+| [AI生成テキスト出典評価・任意除外Component](../components/ai-text-origin-filter/README.md) | AI由来ラベルと外部検出器を区別したkeep/review/exclude。本文だけの判定は確定できず、原本を削除しない初期実装 |
 | [Webデータ抽出研究](research/web-extraction-methods.md) | wrapper induction、DOM/tree alignment、本文抽出、table、学習型・視覚型などの採用方針 |
+| [視覚抽出 fallback の評価](research/visual-extraction-eval.md) | VIPS・CoVA・MUSTIE 系の評価軸・候補・採否の基準（数値は未測定） |
+| [学習型 DOM 抽出 fallback の評価](research/learned-dom-extraction-eval.md) | SimpDOM・MarkupLM・DOM-LM 系の評価軸・候補・採否の基準（数値は未測定） |
+| [WebRTC 受信の評価](research/webrtc-receive-eval.md) | DataChannel・MediaStream 経由の受信の比較軸と採否の基準（外部取得はしない） |
+| [ObaPick 手法の棚卸し](research/obapick-gap-analysis.md) | 参照・検証の経路の現状と欠けている部分（外部資料は未確認） |
+| [抽出 benchmark suite の設計](research/extraction-benchmark-suite.md) | SWDE・PLAtE・CleanEval を使う評価の目的・指標・保存形式（データ取得はしない） |
 | [参考資料](references.md) | 技術候補の一次資料。採用・実装の保証ではない |
+| [配布成果物の署名・出所証明](release-signing.md) | Issue #78。Artifact Attestation を先行し、OS固有の署名は配布形態の決定後とする設計案（未実装） |
 
 ## この改訂で訂正したこと
 
@@ -67,3 +84,9 @@
 必要な部品を外したフローはその操作を実行できないが、コア自体は起動・検証できる。フィルターを使わないフローも正規の構成であり、未使用処理を暗黙に挿入しない。
 
 **確定要件**は合意済みの方針、**実装案**は具体的なAPI名・値などの提案、**未決定**は今後決める事項を示す。
+
+- [作業ループ（並列の補充と作業の種類）](work-loop.md)
+- [外部workerのOS隔離・最小権限・秘密管理](security-isolation.md)
+- [取得経路の設計（Issue #69）](acquisition-route-design.md)
+
+[端から端の抽出の品質レポート設計（Issue #84）](quality-report-design.md) で、精度・網羅度・来歴整合の定義、正解データの作り方、報告書の形、実装計画を扱います。

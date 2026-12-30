@@ -16,7 +16,7 @@ export function safePath(path) {
     throw Error("Invalid local repository path");
   }
   const parts = path.split("/");
-  if (parts.some((p) => !p || p === "." || p === ".." || SKIP.has(p) ||
+  if (parts.some((p) => !p || p === "." || p === ".." || SKIP.has(p.toLowerCase()) ||
         /^\.env(?:\.|$)/i.test(p) || /^(secret|secrets|credentials)$/i.test(p))) {
     throw Error("Blocked local repository path");
   }
@@ -37,6 +37,7 @@ export async function readSource(root, path) {
   if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
     throw Error("Source escapes repository: " + path);
   }
+  safePath(rel.split(sep).join("/"));
   const text = await readFile(finalPath, "utf8");
   if (text.includes("\0")) throw Error("Binary content refused: " + path);
   return text;
