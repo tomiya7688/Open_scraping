@@ -12,3 +12,5 @@ coverage/
 
 # Python の検査で出る生成物
 __pycache__/
+.context/
+.context-packs/

@@ -1,3 +1,5 @@
+@AGENTS.md
+
 <!-- tomiya-common-rules (cloud) -->
 ## 共通ルール（クラウド環境用の抜粋。ローカル専用の項目は除く）
 

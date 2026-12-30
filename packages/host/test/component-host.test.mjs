@@ -18,7 +18,7 @@ function manifest({
   contract,
   mode,
   bindings = {},
-  permissions = []
+  permissions = [], graceMs = 30
 }) {
   return {
     schema_version: "0.1",
@@ -55,7 +55,7 @@ function manifest({
     permissions,
     cancellation: {
       mode: "worker_terminate",
-      grace_ms: 30
+      grace_ms: graceMs
     },
     runtime: {
       transport: "stdio-jsonrpc",
@@ -339,7 +339,7 @@ test("late response after cancellation cannot overwrite the terminal result", as
     manifest({
       id: "example.cancel",
       contract: "example.cancel/v1",
-      mode: "cancel-late"
+      mode: "cancel-late", graceMs: 500
     }),
     "worker"
   );
