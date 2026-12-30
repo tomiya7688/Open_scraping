@@ -1,7 +1,7 @@
-import { readdir } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { lstat, readdir } from "node:fs/promises";
+import { resolve } from "node:path";
 import {
-  DEFAULT_ROOT, assertNoKnownSecrets, excerpt, invariantsFrom, readSource, safePath, sha256
+  DEFAULT_ROOT, MAX_FILE_BYTES, assertNoKnownSecrets, excerpt, invariantsFrom, isSourcePath, readSource, safePath, safeRepoPath, sha256
 } from "./canonical.mjs";
 
 export const HINTS = [
@@ -86,7 +86,7 @@ export async function createPack({
   }
   if (typeof issue !== "string" || typeof ref !== "string") throw Error("Invalid metadata");
   assertNoKnownSecrets(task + issue + ref);
-  const agents = await readSource(root, "AGENTS.md");
+  const agents = await readSource(root, "docs/developer/product-invariants.md");
   const invariants = invariantsFrom(agents);
   const candidates = await selectSources({ root, task, changedPaths, maxFiles });
   const selected = [];
@@ -112,7 +112,7 @@ export async function createPack({
     "- Task (caller-supplied, unverified): " + JSON.stringify(task) + "\n" +
     "- Issue (unverified): " + (issue || "not supplied") + "\n" +
     "- Ref (unverified): " + (ref || "not supplied") + "\n" +
-    "- Full AGENTS.md SHA-256: " + sha256(agents) + "\n" +
+    "- Product invariants document SHA-256: " + sha256(agents) + "\n" +
     "- Exact invariant excerpt SHA-256: " + sha256(invariants) + "\n\n" +
     "## Verbatim critical invariants (do not summarize)\n\n" + invariants + "\n" +
     "## Retrieved source excerpts\n\n" + snippets.join("\n") +
@@ -141,18 +141,16 @@ export async function createPack({
 export async function corpusSize(root = DEFAULT_ROOT) {
   let bytes = 0;
   let count = 0;
-  const allowed = new Set([".md", ".mjs", ".js", ".ts", ".json", ".yml", ".yaml"]);
   async function walk(folder, prefix = "") {
     for (const item of await readdir(folder, { withFileTypes: true })) {
-      if (item.name === ".git" || item.name === "node_modules" ||
-          item.name === "dist" || item.name === "coverage" ||
-          item.name.startsWith(".env")) continue;
       const name = prefix ? prefix + "/" + item.name : item.name;
+      try { safeRepoPath(name); } catch { continue; }
       const group = name.split("/")[0];
       if (item.isDirectory() && ["docs", "packages", "apps", "scripts", "tools"].includes(group)) {
         await walk(resolve(folder, item.name), name);
-      } else if (item.isFile() && allowed.has(extname(item.name))) {
+      } else if (item.isFile() && isSourcePath(name)) {
         if (name === "AGENTS.md" || ["docs", "packages", "apps", "scripts", "tools"].includes(group)) {
+          if ((await lstat(resolve(folder, item.name))).size > MAX_FILE_BYTES) continue;
           const data = await readSource(root, name);
           bytes += Buffer.byteLength(data);
           count += 1;

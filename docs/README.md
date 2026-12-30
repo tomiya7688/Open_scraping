@@ -90,3 +90,5 @@
 - [取得経路の設計（Issue #69）](acquisition-route-design.md)
 
 [端から端の抽出の品質レポート設計（Issue #84）](quality-report-design.md) で、精度・網羅度・来歴整合の定義、正解データの作り方、報告書の形、実装計画を扱います。
+
+- [製品の不変条件](developer/product-invariants.md)

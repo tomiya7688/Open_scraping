@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
-  DEFAULT_ROOT, MAX_FILE_BYTES, invariantsFrom, readSource, safePath, sha256
+  DEFAULT_ROOT, MAX_FILE_BYTES, excerpt, invariantsFrom, readSource, safePath, sha256
 } from "../canonical.mjs";
 import { createPack, selectSources, corpusSize } from "../selection.mjs";
 import { createHandoff, validateHandoff } from "../handoff.mjs";
@@ -59,7 +59,7 @@ test("security: traversal, hidden data and non-text paths are not context source
 });
 
 test("canonical invariants are copied byte-for-byte and SHA-256 matches the source", async () => {
-  const content = await readSource(DEFAULT_ROOT, "AGENTS.md");
+  const content = await readSource(DEFAULT_ROOT, "docs/developer/product-invariants.md");
   const rules = invariantsFrom(content);
   assert.match(rules, /Core is content-agnostic/);
   assert.match(rules, /Emergency stop is a mandatory product invariant/);
@@ -111,8 +111,9 @@ test("known credential patterns abort context export instead of printing a token
 
   const tmp = await mkdtemp(join(tmpdir(), "os-context-secret-"));
   try {
-    const agents = await readSource(DEFAULT_ROOT, "AGENTS.md");
-    await writeFile(join(tmp, "AGENTS.md"), agents);
+    const agents = await readSource(DEFAULT_ROOT, "docs/developer/product-invariants.md");
+    await mkdir(join(tmp, "docs", "developer"), { recursive: true });
+    await writeFile(join(tmp, "docs", "developer", "product-invariants.md"), agents);
     await writeFile(join(tmp, "document.md"), "Bearer " + "X".repeat(40));
     await assert.rejects(
       () => createPack({ root: tmp, task: "document", changedPaths: ["document.md"] }),
@@ -126,7 +127,7 @@ test("known credential patterns abort context export instead of printing a token
 test("handoff validates evidence and retains every field without summarization", async () => {
   const input = validHandoff();
   const report = await createHandoff({ data: input });
-  const rules = invariantsFrom(await readSource(DEFAULT_ROOT, "AGENTS.md"));
+  const rules = invariantsFrom(await readSource(DEFAULT_ROOT, "docs/developer/product-invariants.md"));
   assert.ok(report.markdown.includes(rules));
   assert.equal(report.metadata.passed_claims_with_observation, 1);
   assert.equal(report.metadata.explicitly_not_run, 1);
@@ -169,4 +170,50 @@ test("benchmark checks actual source recall, verbatim rules and output-size impr
     assert.ok(scenario.byte_reduction_ratio > 0);
   }
   assert.match(result.metric_note, /NOT model token usage/);
+});
+
+
+test("all product invariants are required individually", async () => {
+  const doc = await readSource(DEFAULT_ROOT, "docs/developer/product-invariants.md");
+  const section = invariantsFrom(doc);
+  for (const line of section.split("\n").filter((item) => item.startsWith("- **"))) {
+    assert.throws(() => invariantsFrom(doc.replace(line, "")), /mandatory constraints/);
+  }
+});
+
+test("excerpts prioritize the matching line and bound UTF-8 output", () => {
+  const result = excerpt("x".repeat(950) + "\nexport function target() {}", "target");
+  assert.match(result.text, /target/);
+  assert.ok(result.to >= result.from);
+  const long = excerpt("target " + "あ".repeat(1000), "target", 10, 100);
+  assert.ok(Buffer.byteLength(long.text) <= 100);
+  assert.match(long.text, /truncated/);
+  assert.ok(!long.text.includes("\uFFFD"));
+});
+
+test("handoff rejects secrets before formatting or reporting input", () => {
+  for (const separator of [" ", "\t", "\n"]) {
+    const data = validHandoff();
+    data.goal = "Bearer" + separator + "Z".repeat(40);
+    assert.throws(() => validateHandoff(data), /credential/);
+    const badResult = validHandoff();
+    badResult.tests[0].result = data.goal;
+    assert.throws(() => validateHandoff(badResult), (error) =>
+      /credential/.test(error.message) && !error.message.includes("Z".repeat(40)));
+  }
+});
+
+test("corpus ignores excluded directories and oversized files", async () => {
+  const root = await mkdtemp(join(tmpdir(), "os-corpus-test-"));
+  try {
+    await mkdir(join(root, "tools", ".context"), { recursive: true });
+    await mkdir(join(root, "tools", "DIST"), { recursive: true });
+    await writeFile(join(root, "tools", "ok.md"), "ok");
+    await writeFile(join(root, "tools", ".context", "pack.md"), "hidden");
+    await writeFile(join(root, "tools", "DIST", "index.js"), "hidden");
+    await writeFile(join(root, "tools", "large.md"), "x".repeat(MAX_FILE_BYTES + 1));
+    assert.deepEqual(await corpusSize(root), { bytes: 2, files: 1 });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

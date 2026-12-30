@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { createPack, corpusSize } from "./selection.mjs";
 import { createHandoff } from "./handoff.mjs";
 import { routeChanges, routingMarkdown } from "./change-router.mjs";
-import { DEFAULT_ROOT, invariantsFrom, readSource } from "./canonical.mjs";
+import { DEFAULT_ROOT, assertNoKnownSecrets, invariantsFrom, readSource } from "./canonical.mjs";
 
 function options(args) {
   const result = {};
@@ -33,7 +33,7 @@ export async function benchmark(root = DEFAULT_ROOT, fixture = new URL("./test/s
   const scenarios = JSON.parse(await readFile(fixture, "utf8"));
   if (!Array.isArray(scenarios) || scenarios.length < 3) throw Error("Need three or more benchmark scenarios");
   const corpus = await corpusSize(root);
-  const agents = await readSource(root, "AGENTS.md");
+  const agents = await readSource(root, "docs/developer/product-invariants.md");
   const invariant = invariantsFrom(agents);
   const results = [];
   for (const scenario of scenarios) {
@@ -107,7 +107,10 @@ async function main() {
     if (Object.keys(opts).length !== 1 || !opts["--input"]) {
       throw Error("Usage: handoff --input progress.json");
     }
-    const data = JSON.parse(await explicitFile(opts["--input"]));
+    const input = await explicitFile(opts["--input"]);
+    let data;
+    try { data = JSON.parse(input); }
+    catch { throw Error("Invalid handoff JSON"); }
     const report = await createHandoff({ data });
     process.stdout.write(report.markdown);
   } else {
@@ -118,7 +121,9 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error) => {
     // Deliberately do not echo user-provided content or credentials.
-    console.error("Context workflow error: " + error.message);
+    let message = "Invalid input or operation failed";
+    try { assertNoKnownSecrets(error.message); message = error.message; } catch {}
+    console.error("Context workflow error: " + message);
     process.exitCode = 1;
   });
 }

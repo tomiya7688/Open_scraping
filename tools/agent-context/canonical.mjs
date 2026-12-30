@@ -4,13 +4,14 @@ import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
+export const INVARIANTS_PATH = "docs/developer/product-invariants.md";
 export const MAX_FILE_BYTES = 256 * 1024;
 const ALLOWED = new Set([".md", ".mjs", ".js", ".ts", ".json", ".yaml", ".yml"]);
 const SKIP = new Set([".git", "node_modules", "dist", "coverage", ".context", ".context-packs"]);
 
 export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
-export function safePath(path) {
+export function safeRepoPath(path) {
   if (typeof path !== "string" || !path || path !== path.trim() ||
       path.includes("\\") || path.includes("\0") || isAbsolute(path)) {
     throw Error("Invalid local repository path");
@@ -20,7 +21,17 @@ export function safePath(path) {
         /^\.env(?:\.|$)/i.test(p) || /^(secret|secrets|credentials)$/i.test(p))) {
     throw Error("Blocked local repository path");
   }
-  if (!ALLOWED.has(extname(path).toLowerCase())) throw Error("Non-text source path refused");
+  assertNoKnownSecrets(path);
+  return path;
+}
+
+export function isSourcePath(path) {
+  return ALLOWED.has(extname(path).toLowerCase());
+}
+
+export function safePath(path) {
+  safeRepoPath(path);
+  if (!isSourcePath(path)) throw Error("Non-text source path refused");
   return path;
 }
 
@@ -45,16 +56,20 @@ export async function readSource(root, path) {
 
 export function invariantsFrom(agentsText) {
   const start = /^## 2\. Invariants[^\r\n]*\r?\n/m.exec(agentsText);
-  if (!start) throw Error("AGENTS.md: invariant heading not found");
+  if (!start) throw Error("Product invariants: heading not found");
   const rest = agentsText.slice(start.index + start[0].length);
   const end = /^## [0-9]+\.\s/m.exec(rest);
-  if (!end) throw Error("AGENTS.md: invariant section has no closing heading");
+  if (!end) throw Error("Product invariants: section has no closing heading");
   const literal = agentsText.slice(start.index, start.index + start[0].length + end.index);
-  if ((literal.match(/^- /gm) ?? []).length < 8 ||
-      !literal.includes("Core is content-agnostic") ||
-      !literal.includes("Emergency stop is a mandatory product invariant") ||
-      !literal.includes("Security and user control")) {
-    throw Error("AGENTS.md: mandatory constraints have been dropped");
+  const required = [
+    "Core is content-agnostic", "Concrete processing lives in replaceable components",
+    "Host owns execution boundaries", "UI is only an API client",
+    "Contract compatibility is explicit", "DataRef is not payload storage",
+    "Never disguise uncertainty or failure", "Emergency stop is a mandatory product invariant",
+    "Security and user control"
+  ];
+  if (required.some((label) => !literal.split(/\r?\n/).some((line) => line.startsWith("- **" + label)))) {
+    throw Error("Product invariants: mandatory constraints have been dropped");
   }
   return literal;
 }
@@ -76,14 +91,34 @@ export function excerpt(text, query, maxLines = 10, maxBytes = 950) {
       (/^\s*(?:export |##? |test\()/.test(lines[i]) ? 1 : 0);
     if (score > high) { best = i; high = score; }
   }
-  const first = Math.max(0, Math.min(best - 2, lines.length - maxLines));
-  let value = "";
-  let last = first;
-  for (let i = first; i < Math.min(first + maxLines, lines.length); i += 1) {
-    const row = "    L" + (i + 1) + " | " + lines[i] + "\n";
-    if (Buffer.byteLength(value + row) > maxBytes) break;
-    value += row;
-    last = i + 1;
+  function row(index) {
+    const prefix = "    L" + (index + 1) + " | ";
+    let value = prefix + lines[index] + "\n";
+    if (Buffer.byteLength(value) <= maxBytes) return value;
+    const suffix = " … [truncated]\n";
+    let content = prefix;
+    for (const character of lines[index]) {
+      if (Buffer.byteLength(content + character + suffix) > maxBytes) break;
+      content += character;
+    }
+    if (Buffer.byteLength(content + suffix) > maxBytes) throw Error("Excerpt budget too small");
+    return content + suffix;
   }
-  return { text: value, from: first + 1, to: last, partial: lines.length > last - first };
+  let first = best;
+  let last = best;
+  let value = row(best);
+  while (first > 0 && last - first + 1 < maxLines) {
+    const previous = row(first - 1);
+    if (Buffer.byteLength(previous + value) > maxBytes) break;
+    value = previous + value;
+    first -= 1;
+  }
+  while (last + 1 < lines.length && last - first + 1 < maxLines) {
+    const next = row(last + 1);
+    if (Buffer.byteLength(value + next) > maxBytes) break;
+    value += next;
+    last += 1;
+  }
+  return { text: value, from: first + 1, to: last + 1,
+    partial: first > 0 || last < lines.length - 1 || value.includes("[truncated]") };
 }

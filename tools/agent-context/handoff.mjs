@@ -12,6 +12,7 @@ function string(value, name) {
   if (typeof value !== "string" || !value.trim() || value.length > 4000) {
     throw Error(name + " must be a non-empty string <=4000 characters");
   }
+  assertNoKnownSecrets(value);
   return value;
 }
 
@@ -26,8 +27,13 @@ export function validateHandoff(data) {
   if (data === null || typeof data !== "object" || Array.isArray(data)) {
     throw Error("Handoff must be a JSON object");
   }
+  JSON.stringify(data, (key, value) => {
+    assertNoKnownSecrets(key);
+    if (typeof value === "string") assertNoKnownSecrets(value);
+    return value;
+  });
   for (const key of Object.keys(data)) {
-    if (!HANDOFF_FIELDS.has(key)) throw Error("Unknown handoff field: " + key);
+    if (!HANDOFF_FIELDS.has(key)) throw Error("Unknown handoff field");
   }
   if (data.schema_version !== "1") throw Error("Unsupported handoff schema version");
   for (const key of ["issue", "pr", "branch", "base", "goal"]) string(data[key], key);
@@ -44,7 +50,7 @@ export function validateHandoff(data) {
     string(change.path, "changes.path");
     string(change.summary, "changes.summary");
     for (const key of Object.keys(change)) {
-      if (!["path", "summary"].includes(key)) throw Error("Unknown change field: " + key);
+      if (!["path", "summary"].includes(key)) throw Error("Unknown change field");
     }
   }
   if (!Array.isArray(data.tests) || data.tests.length > 100) {
@@ -55,7 +61,7 @@ export function validateHandoff(data) {
       throw Error("Invalid test " + index);
     }
     string(item.command, "tests.command");
-    if (!TEST_RESULTS.has(item.result)) throw Error("Invalid test result: " + item.result);
+    if (!TEST_RESULTS.has(item.result)) throw Error("Invalid test result");
     if (item.result === "not_run") {
       string(item.reason, "Not-run reason");
       if (item.evidence !== undefined) throw Error("Unrun tests must not claim evidence");
@@ -65,7 +71,7 @@ export function validateHandoff(data) {
     }
     for (const key of Object.keys(item)) {
       if (!["command", "result", "evidence", "reason"].includes(key)) {
-        throw Error("Unknown test field: " + key);
+        throw Error("Unknown test field");
       }
     }
   }
@@ -86,14 +92,14 @@ export async function createHandoff({
   root = DEFAULT_ROOT, data, limitBytes = 65536
 }) {
   const input = validateHandoff(data);
-  const agents = await readSource(root, "AGENTS.md");
+  const agents = await readSource(root, "docs/developer/product-invariants.md");
   const canonical = invariantsFrom(agents);
   const markdown = "# AI development handoff (explicitly supplied facts)\n\n" +
     "Do not assume statements are verified. Re-check current Issue, PR, branch and CI " +
     "before continuing work. This generator never fetches GitHub state or executes tests. " +
     "Do not compress away the following canonical constraints.\n\n" +
     "## Source metadata\n\n" +
-    "- \`AGENTS.md\` SHA-256: " + sha256(agents) + "\n" +
+    "- \`docs/developer/product-invariants.md\` SHA-256: " + sha256(agents) + "\n" +
     "- Invariant excerpt SHA-256: " + sha256(canonical) + "\n" +
     "- Schema: " + input.schema_version + "\n" +
     "- Issue: " + inline(input.issue) + "\n" +
@@ -114,7 +120,7 @@ export async function createHandoff({
     listing(input.blockers, inline) + "\n\n" +
     "## Next actions\n\n" +
     listing(input.next_actions, inline) + "\n\n" +
-    "## Canonical rules — exact AGENTS.md excerpt\n\n" + canonical;
+    "## Canonical rules — exact product invariants excerpt\n\n" + canonical;
   if (!markdown.includes(canonical)) throw Error("Lost critical invariant context");
   if (Buffer.byteLength(markdown) > limitBytes) {
     throw Error("Handoff exceeds output budget. Never silently truncate decisions or rules.");

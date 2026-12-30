@@ -174,3 +174,12 @@ test("router returns both machine-readable JSON and concise human instructions",
   assert.match(text, /NOT executed/);
   assert.match(text, /npm test --workspace @open-scraping\/host/);
 });
+
+
+test("unsupported changed paths do not hide supported workspace impacts", async () => {
+  const plan = await routeChanges({ changedPaths: ["packages/host/src/registry.ts", ".gitignore"] });
+  assert.ok(names(plan.potentially_affected_workspaces).includes("@open-scraping/host"));
+  assert.ok(plan.warnings.some((warning) => warning.includes(".gitignore")));
+  assert.ok(!paths(plan).includes(".gitignore"));
+  await assert.rejects(() => routeChanges({ changedPaths: ["../private.md"] }), /path/i);
+});

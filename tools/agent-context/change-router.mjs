@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { DEFAULT_ROOT, readSource, safePath } from "./canonical.mjs";
+import { DEFAULT_ROOT, isSourcePath, readSource, safeRepoPath } from "./canonical.mjs";
 
 /**
  * Open_scraping-specific change routing.
@@ -131,7 +131,7 @@ export async function routeChanges({ root = DEFAULT_ROOT, changedPaths, task = "
     throw Error("Provide 1–40 changed paths; routing does not infer unstated changes");
   }
   if (typeof task !== "string" || task.length > 4096) throw Error("Invalid task description");
-  const paths = [...new Set(changedPaths.map(safePath))];
+  const paths = [...new Set(changedPaths.map(safeRepoPath))];
   const workspaces = await listWorkspaces(root);
   const owning = paths.map((path) => owningWorkspace(workspaces, path));
   const groups = [...new Set(paths.map((path, i) => groupFor(path, owning[i])))];
@@ -156,7 +156,9 @@ export async function routeChanges({ root = DEFAULT_ROOT, changedPaths, task = "
   }
 
   for (const path of paths) {
-    if (await existsAsSource(root, path)) {
+    if (!isSourcePath(path)) {
+      warnings.push("Unsupported source type; inspect the change manually: " + path);
+    } else if (await existsAsSource(root, path)) {
       addRead(path, "Changed path — inspect actual diff and full file");
     } else {
       warnings.push("Changed path is absent from this checkout: " + path +
