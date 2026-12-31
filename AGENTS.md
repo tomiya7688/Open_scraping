@@ -36,4 +36,6 @@
 
 ## 3. 設計書と検証
 
+タスク別の最初の参照先は [AI Context](AI_CONTEXT.md) から確認してください。
+
 設計書は [文書目次](docs/README.md) から確認します。変更後は `npm run verify` を実行します。
