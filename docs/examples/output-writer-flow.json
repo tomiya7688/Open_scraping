@@ -1,0 +1,52 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "output-writer-flow",
+  "description": "抽出レコードを CSV 文字列に変換する最小の例です。入力は形式名と {value, source} の配列で、output-writer（render）の1段だけです。出典（source）は全形式で欠落させません。",
+  "inputs": {
+    "format": {
+      "type": "open-scraping.output-format/v1",
+      "value": "csv"
+    },
+    "records": {
+      "type": "open-scraping.source-records/v1",
+      "value": [
+        { "value": "商品A", "source": "https://example.com/a" },
+        { "value": "商品B", "source": "https://example.com/b" }
+      ]
+    }
+  },
+  "components": {
+    "writer": {
+      "implementation": "open-scraping.output-writer",
+      "contract": "open-scraping.output-writer/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "render",
+      "component": "writer",
+      "operation": "render",
+      "inputs": {
+        "format": {
+          "$ref": "flow.inputs.format"
+        },
+        "records": {
+          "$ref": "flow.inputs.records"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "output": {
+      "$ref": "nodes.render.outputs.result"
+    }
+  }
+}

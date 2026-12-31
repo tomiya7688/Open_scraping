@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "site-search-flow",
+  "description": "サイト内検索の検索URLを組み立てる最小の例です。入力は検索先のベースURL・検索語のパラメータ名・検索語・ページ番号で、site-search-url-builder（build_url）の1段だけです。検索結果の取得は行いません。",
+  "inputs": {
+    "baseUrl": {
+      "type": "open-scraping.site-search-base-url/v1",
+      "value": "https://example.com/search"
+    },
+    "queryParam": {
+      "type": "open-scraping.site-search-query-param/v1",
+      "value": "q"
+    },
+    "query": {
+      "type": "open-scraping.site-search-query/v1",
+      "value": "猫"
+    },
+    "page": {
+      "type": "open-scraping.site-search-page/v1",
+      "value": 2
+    }
+  },
+  "components": {
+    "search_url": {
+      "implementation": "open-scraping.site-search-url-builder",
+      "contract": "open-scraping.site-search-url-builder/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "build",
+      "component": "search_url",
+      "operation": "build_url",
+      "inputs": {
+        "baseUrl": {
+          "$ref": "flow.inputs.baseUrl"
+        },
+        "queryParam": {
+          "$ref": "flow.inputs.queryParam"
+        },
+        "query": {
+          "$ref": "flow.inputs.query"
+        },
+        "page": {
+          "$ref": "flow.inputs.page"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "search_url": {
+      "$ref": "nodes.build.outputs.result"
+    }
+  }
+}

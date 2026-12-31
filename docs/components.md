@@ -806,3 +806,25 @@ PR の着地（CI の確認、マージ、同名ブランチの同期）を、�
 - **sonnet**: 5%を超えている間は使えません。使えない時は haiku で依頼し直します。
 - **確認**: 現在の台帳（haiku 164・sonnet 32・opus 2）では、haiku だけが使えます。haiku が約600件を超えると、sonnet が再び使えるようになります。
 - **判断**: 5%は利用者の指定どおりにし、拒否の理由を台帳の件数から計算する方式は変えませんでした。
+
+## 50. 標準フロー例の追加（ロードマップC）とフロー雛形の道具
+
+ロードマップCの「標準フローと改変例」を、既存の部品を使う例として7件追加しました。あわせて、フロー例の雛形を作る道具を追加しました（`tools/flow_template.py`）。
+
+| フロー例 | 部品 | 段（node） | 出力 |
+| --- | --- | --- | --- |
+| site-search-flow | site-search-url-builder | build | search_url |
+| search-planner-flow | search-planner | plan | allocations |
+| selection-combiner-flow | selection-combiner | combine | selection |
+| profile-validator-flow | profile-validator | check | valid など4件 |
+| download-pacing-flow | download-pacing | pace | pacing |
+| output-writer-flow | output-writer | render | output |
+| domain-policy-flow | domain-policy-filter | filter | kept・rejected |
+
+- 各試験は `runFlow` が成功し、段が succeeded で、出力が期待どおりであることを確かめます。
+- 判断: 入力値は、部品の `sample.json` が無いものはフロー例に直接書きました。部品の値と一致させるため、後で `sample.json` を作る時は、フロー例と試験の期待値を合わせて直します。
+- 雛形の道具（`tools/flow_template.py`）: 部品のマニフェストから、入力の名前と仮の値、段、出力の雛形を作ります。試験（`tools/test/flow_template_test.py`）は 9 件成功しています。
+
+**既知の制限（次の作業で直す）**
+- 雛形の出力は `result` に固定しています。`extract_rdfa` のように別名の出力を持つ操作では、生成した参照が解決しません。操作ごとの出力名を読む形に直します。
+- 部品フォルダの `sample.json` が無いもの（selection-combiner・output-writer・domain-policy-filter・profile-validator・search-planner・download-pacing）は、次に作ります。

@@ -1,0 +1,68 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "profile-validator-flow",
+  "description": "プロファイルを既知の部品カタログと照らし、未知の部品・未知の operation・重複を一覧にする最小の例です。入力は profile と catalog の2件で、profile-validator（validate_profile）の1段だけです。入力はこの例に直接書いた値を使います。",
+  "inputs": {
+    "profile": {
+      "type": "open-scraping.profile-document/v1",
+      "value": {
+        "components": [
+          { "component_id": "alpha", "operations": ["run"] },
+          { "component_id": "beta", "operations": ["inspect", "fly"] },
+          { "component_id": "mystery", "operations": ["x"] },
+          { "component_id": "alpha", "operations": ["stop"] }
+        ]
+      }
+    },
+    "catalog": {
+      "type": "open-scraping.profile-catalog/v1",
+      "value": {
+        "alpha": ["run", "stop"],
+        "beta": ["inspect"]
+      }
+    }
+  },
+  "components": {
+    "validator": {
+      "implementation": "open-scraping.profile-validator",
+      "contract": "open-scraping.profile-validator/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "check",
+      "component": "validator",
+      "operation": "validate_profile",
+      "inputs": {
+        "profile": {
+          "$ref": "flow.inputs.profile"
+        },
+        "catalog": {
+          "$ref": "flow.inputs.catalog"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "valid": {
+      "$ref": "nodes.check.outputs.valid"
+    },
+    "unknown_component_ids": {
+      "$ref": "nodes.check.outputs.unknown_component_ids"
+    },
+    "unknown_operations": {
+      "$ref": "nodes.check.outputs.unknown_operations"
+    },
+    "duplicate_component_ids": {
+      "$ref": "nodes.check.outputs.duplicate_component_ids"
+    }
+  }
+}

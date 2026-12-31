@@ -1,0 +1,49 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "search-planner-flow",
+  "description": "検索計画（均等配分）の最小の例です。入力は総件数と検索先の配列で、search-planner（allocate）の1段だけです。総件数は余りを入力順に1件ずつ配って、検索先へ均等に配分されます。",
+  "inputs": {
+    "total": {
+      "type": "open-scraping.search-total/v1",
+      "value": 10
+    },
+    "sources": {
+      "type": "open-scraping.search-sources/v1",
+      "value": ["site-a", "site-b", "site-c"]
+    }
+  },
+  "components": {
+    "planner": {
+      "implementation": "open-scraping.search-planner",
+      "contract": "open-scraping.search-planner/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "plan",
+      "component": "planner",
+      "operation": "allocate",
+      "inputs": {
+        "total": {
+          "$ref": "flow.inputs.total"
+        },
+        "sources": {
+          "$ref": "flow.inputs.sources"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "allocations": {
+      "$ref": "nodes.plan.outputs.allocations"
+    }
+  }
+}
