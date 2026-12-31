@@ -17,3 +17,11 @@ Architectural references: [design](../design.md), [contracts](../contracts.md), 
 ## 3. References
 
 The links above describe the current design and its acceptance criteria.
+
+## Updating the integrity pin
+
+Changes to section 2 require review of the complete canonical text and its consumers. After approval, calculate the SHA-256 of the section with CRLF normalized to LF, update `INVARIANTS_SHA256` in `tools/agent-context/canonical.mjs`, and run `npm run check:context` and `npm run verify`. The hash covers the heading and all content up to the next numbered heading. Review the text and hash together in the PR.
+
+```bash
+node --input-type=module -e "import {readFile} from 'node:fs/promises'; import {invariantSectionFrom,sha256} from './tools/agent-context/canonical.mjs'; const text=await readFile('docs/developer/product-invariants.md','utf8'); console.log(sha256(invariantSectionFrom(text).replace(/\r\n/g,'\n')))"
+```
