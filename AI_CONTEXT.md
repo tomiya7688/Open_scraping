@@ -18,4 +18,4 @@
 - 必要なら `npm run context:route -- --changed <path>` で検証候補を取得してください。候補の表示はテスト実行を意味しません。
 - 再現条件、対象実装、合格判定が確認できたら探索を終えてください。不明な点や共有契約への影響があれば呼び出し元と関連テストを追加確認してください。
 - 対象テストを実行してください。共有契約や実行境界を変更した場合は `npm run verify` も実行してください。未実施・失敗・未確認を区別して記録してください。
-- 変更したファイルを `npm run format -- <path> [<path>...]` で整形し、`npm run format:check -- <path> [<path>...]` で確認してください。対象にはリポジトリ内のファイルを明示してください。
+- JavaScript・TypeScript・JSON・Markdown・YAML の変更ファイルを `npm run format -- <path> [<path>...]` で整形し、`npm run format:check -- <path> [<path>...]` で確認してください。対象にはリポジトリ内のファイルを明示してください。Pythonなど他の言語には各言語のフォーマッターを使用してください。

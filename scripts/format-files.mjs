@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { requirePrettierExtension } from "./formatter-support.mjs";
 
 const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
 const args = process.argv.slice(2);
@@ -15,7 +16,9 @@ if (!paths.length || paths.some((path) => path.startsWith("-"))) {
 
 const files = [];
 for (const path of paths) {
+  requirePrettierExtension(path);
   const file = await realpath(resolve(root, path));
+  requirePrettierExtension(file);
   const rel = relative(root, file);
   if (
     !rel ||
