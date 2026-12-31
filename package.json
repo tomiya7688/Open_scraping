@@ -26,10 +26,13 @@
     "context:benchmark": "node tools/agent-context/cli.mjs benchmark",
     "check:context": "node --test tools/agent-context/test/*.test.mjs && node tools/agent-context/cli.mjs benchmark",
     "context:route": "node tools/agent-context/cli.mjs route",
-    "check:agents": "node scripts/check-agent-instructions.mjs"
+    "check:agents": "node scripts/check-agent-instructions.mjs && node --test scripts/agent-task-routing.test.mjs",
+    "format": "node scripts/format-files.mjs",
+    "format:check": "node scripts/format-files.mjs --check"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
-    "@types/node": "24.13.6"
+    "@types/node": "24.13.6",
+    "prettier": "3.6.2",
+    "typescript": "7.0.2"
   }
 }

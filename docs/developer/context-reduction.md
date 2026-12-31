@@ -128,6 +128,8 @@ npm run verify
 
 ## 5. 運用上の注意
 
+[タスク別の参照入口](../../AI_CONTEXT.md) は、既存の設計・実装・テストへ進むための索引です。Issue #79 では `npm run context:route -- --changed tools/agent-context/change-router.mjs --task "Issue 79 task routing" --format json` を実行し、変更元、コンテキスト運用文書、共同開発文書が候補に出ることを確認しました。対応する [経路テスト](../../tools/agent-context/test/change-router.test.mjs) とコンテキストのテストを `node --test tools/agent-context/test/*.test.mjs` で実行しました。経路候補の表示だけでは実行結果を示しません。
+
 1. 最初に作業Issue/PRを読み、ローカルのブランチ・未マージ依存を確認する。
 2. `context:pack` で関連ソースの入口を取得する。候補に漏れがあれば `--changed` で明示追加し、変更前に**原文全文**を開く。
 3. `AGENTS.md` の原文と対象コードのテストを基準に実装する。
