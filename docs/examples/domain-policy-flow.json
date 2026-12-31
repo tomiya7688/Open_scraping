@@ -1,0 +1,62 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "domain-policy-flow",
+  "description": "URL候補を許可ドメイン（allow）と除外ドメイン（deny）で振り分ける最小の例です（Issue #24）。入力は URL候補の配列 candidates と policy で、domain-policy-filter（filter）の1段だけです。kept に通過、rejected に除外理由（invalid_url / denied / not_allowed）を返します。",
+  "inputs": {
+    "candidates": {
+      "type": "open-scraping.url-candidates/v1",
+      "value": [
+        "https://example.com/a",
+        "https://www.example.com/b",
+        "https://blocked.example.com/c",
+        "https://other.test/d",
+        "ftp://example.com/e",
+        "https://badexample.com/f"
+      ]
+    },
+    "policy": {
+      "type": "open-scraping.domain-policy/v1",
+      "value": {
+        "allow": ["example.com"],
+        "deny": ["blocked.example.com"]
+      }
+    }
+  },
+  "components": {
+    "domain_policy": {
+      "implementation": "open-scraping.domain-policy-filter",
+      "contract": "open-scraping.domain-policy-filter/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "filter",
+      "component": "domain_policy",
+      "operation": "filter",
+      "inputs": {
+        "candidates": {
+          "$ref": "flow.inputs.candidates"
+        },
+        "policy": {
+          "$ref": "flow.inputs.policy"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "kept": {
+      "$ref": "nodes.filter.outputs.kept"
+    },
+    "rejected": {
+      "$ref": "nodes.filter.outputs.rejected"
+    }
+  }
+}

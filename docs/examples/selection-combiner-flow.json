@@ -1,0 +1,53 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "selection-combiner-flow",
+  "description": "複数フィルターの判定（keep / reject / review）を1つの採否にまとめる最小の例です。入力は判定の配列と組み合わせモード（all）で、selection-combiner（combine）の1段だけです。keep のみの項目は kept、reject を含む項目は rejected、review を含み reject を含まない項目は review に振り分けます。",
+  "inputs": {
+    "items": {
+      "type": "open-scraping.filter-verdicts/v1",
+      "value": [
+        { "id": "a", "verdicts": { "画質": "keep", "重複": "keep" } },
+        { "id": "b", "verdicts": { "画質": "keep", "重複": "reject" } },
+        { "id": "c", "verdicts": { "画質": "keep", "重複": "review" } }
+      ]
+    },
+    "mode": {
+      "type": "open-scraping.combine-mode/v1",
+      "value": "all"
+    }
+  },
+  "components": {
+    "combiner": {
+      "implementation": "open-scraping.selection-combiner",
+      "contract": "open-scraping.selection-combiner/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "combine",
+      "component": "combiner",
+      "operation": "combine",
+      "inputs": {
+        "items": {
+          "$ref": "flow.inputs.items"
+        },
+        "mode": {
+          "$ref": "flow.inputs.mode"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "selection": {
+      "$ref": "nodes.combine.outputs.result"
+    }
+  }
+}

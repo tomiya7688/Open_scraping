@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.3",
+  "kind": "flow",
+  "id": "download-pacing-flow",
+  "description": "同一ホストへの次回要求の許可時刻を、最小間隔から求める最小の例です。入力は、ホスト名・前回要求時刻・最小間隔・現在時刻の4つで、download-pacing（next_allowed_at）の1段だけです。前回要求からの間隔が足りない場合は、許可時刻を最小間隔の終わりまで後ろへずらします。",
+  "inputs": {
+    "host": {
+      "type": "open-scraping.download-pacing-host/v1",
+      "value": "example.com"
+    },
+    "lastRequestAt": {
+      "type": "open-scraping.epoch-ms/v1",
+      "value": 1000000
+    },
+    "minIntervalMs": {
+      "type": "open-scraping.min-interval-ms/v1",
+      "value": 5000
+    },
+    "nowMs": {
+      "type": "open-scraping.epoch-ms/v1",
+      "value": 1002000
+    }
+  },
+  "components": {
+    "pacing": {
+      "implementation": "open-scraping.download-pacing",
+      "contract": "open-scraping.download-pacing/v1",
+      "config": {},
+      "implementation_version": "0.1.0"
+    }
+  },
+  "nodes": [
+    {
+      "id": "pace",
+      "component": "pacing",
+      "operation": "next_allowed_at",
+      "inputs": {
+        "host": {
+          "$ref": "flow.inputs.host"
+        },
+        "lastRequestAt": {
+          "$ref": "flow.inputs.lastRequestAt"
+        },
+        "minIntervalMs": {
+          "$ref": "flow.inputs.minIntervalMs"
+        },
+        "nowMs": {
+          "$ref": "flow.inputs.nowMs"
+        }
+      }
+    }
+  ],
+  "execution": {
+    "max_parallel_nodes": 1,
+    "timeout_ms": 10000,
+    "on_node_failure": "stop"
+  },
+  "outputs": {
+    "pacing": {
+      "$ref": "nodes.pace.outputs.result"
+    }
+  }
+}
