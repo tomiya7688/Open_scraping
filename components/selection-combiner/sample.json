@@ -1,0 +1,11 @@
+{
+  "operation": "combine",
+  "inputs": {
+    "items": [
+      { "id": "a", "verdicts": { "画質": "keep", "重複": "keep" } },
+      { "id": "b", "verdicts": { "画質": "keep", "重複": "reject" } },
+      { "id": "c", "verdicts": { "画質": "keep", "重複": "review" } }
+    ],
+    "mode": "all"
+  }
+}

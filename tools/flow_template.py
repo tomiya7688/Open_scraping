@@ -122,6 +122,21 @@ def placeholder_value(input_def):
 
 
 # {
+#   "責務": {"output_names": "操作の outputs 定義から出力名の一覧を返す"},
+#   "処理": ["操作の outputs が空でないオブジェクトならそのキーを順に集める", "定義が無い・形が不正な時は既定の result を返す"],
+#   "引数": {"operation": "manifest の操作定義（dict）"},
+#   "戻り値": {"names": "出力名の一覧（list of str）"},
+#   "補足": ["rdfa-extractor の extract_rdfa は items と truncated を返す", "定義が読めない時だけ result を使う"]
+# }
+def output_names(operation):
+    outputs = operation.get("outputs") if isinstance(operation, dict) else None
+    # 出力定義が空でないオブジェクトの時だけ、そのキーを出力名として使う
+    if isinstance(outputs, dict) and outputs:
+        return [str(name) for name in outputs.keys()]
+    return ["result"]
+
+
+# {
 #   "責務": {"build_flow": "部品の操作から flow JSON の雛形（dict）を組み立てる"},
 #   "処理": ["部品フォルダ名から別名を作る", "操作名から段名を作る", "入力ごとに flow.inputs と nodes[0].inputs を作る", "実行設定と出力を組み立てる"],
 #   "引数": {"component_dir": "部品フォルダのパス", "operation_name": "操作名"},
@@ -155,8 +170,10 @@ def build_flow(component_dir, operation_name):
         }
         node_inputs[input_name] = {"$ref": "flow.inputs." + input_name}
 
-    # 出力は段の result を参照する（docs の例と同じ形）
-    outputs = {"result": {"$ref": "nodes." + node_id + ".outputs.result"}}
+    # 出力は操作の outputs の名前ごとに、段の出力を参照する（定義が無い時は result）
+    outputs = {}
+    for output_name in output_names(operation):
+        outputs[output_name] = {"$ref": "nodes." + node_id + ".outputs." + output_name}
 
     # 部品の実装 id と契約 id、版を components に書く（実行時に照合される）
     components = {

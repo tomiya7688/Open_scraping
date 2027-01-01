@@ -1,0 +1,1 @@
+{ "operation": "next_allowed_at", "inputs": { "host": "example.com", "lastRequestAt": 1000000, "minIntervalMs": 5000, "nowMs": 1002000 } }
