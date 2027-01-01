@@ -155,6 +155,23 @@ class FlowTemplateTest(unittest.TestCase):
         self.assertEqual(set(inputs.keys()), set(values.keys()))
 
     # {
+    #   "責務": {"test_build_flow_operation_output_names": "操作ごとの出力名（extract_rdfa の items と truncated）が参照に使われることを検証する"},
+    #   "処理": ["rdfa-extractor の extract_rdfa から雛形を作る", "outputs が items と truncated の参照になることを確かめる", "result が無いことを確かめる"],
+    #   "引数": {},
+    #   "戻り値": {}
+    # }
+    def test_build_flow_operation_output_names(self):
+        flow = flow_template.build_flow(RDFA_DIR, "extract_rdfa")
+        self.assertEqual(
+            flow["outputs"],
+            {
+                "items": {"$ref": "nodes.extract_rdfa.outputs.items"},
+                "truncated": {"$ref": "nodes.extract_rdfa.outputs.truncated"},
+            },
+        )
+        self.assertNotIn("result", flow["outputs"])
+
+    # {
     #   "責務": {"test_build_flow_missing_operation": "操作名が無い時に ValueError になることを検証する"},
     #   "処理": ["存在しない操作名で雛形を作る", "ValueError になることを確かめる"],
     #   "引数": {},

@@ -828,3 +828,15 @@ PR の着地（CI の確認、マージ、同名ブランチの同期）を、�
 **既知の制限（次の作業で直す）**
 - 雛形の出力は `result` に固定しています。`extract_rdfa` のように別名の出力を持つ操作では、生成した参照が解決しません。操作ごとの出力名を読む形に直します。
 - 部品フォルダの `sample.json` が無いもの（selection-combiner・output-writer・domain-policy-filter・profile-validator・search-planner・download-pacing）は、次に作ります。
+
+## 51. 部品の sample.json の追加・雛形の出力名・フロー例の検査道具
+
+この節は、第50節の既知の制限を直した次の作業の記録です。
+
+- **sample.json の追加**: search-planner・selection-combiner・profile-validator・download-pacing・output-writer・domain-policy-filter の6部品に、`sample.json` を追加しました。値はフロー例の `flow.inputs` と一致させています。
+- **雛形の出力名**: `tools/flow_template.py` は、操作の出力定義ごとに `nodes.<段id>.outputs.<名前>` を参照するようにしました。定義が無い時だけ `result` に戻します。
+- **フロー例の検査**: `tools/check_flow_examples.py` は、`docs/examples` の JSON を、実行せずに検査します。必須キー、段 id の重複、未知の部品、`$ref` の形と参照先を確かめます。
+
+判断: 出力名の存在と段の実行順（前方参照）は、この道具では見ません。実行時の検証（runFlow の試験）に任せます。理由は、出力名の照合にはマニフェストの読み込みが要り、道具を重くするためです。
+
+既知の制限: 雛形の出力の型や必須の区別は反映していません。

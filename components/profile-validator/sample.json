@@ -1,0 +1,17 @@
+{
+  "operation": "validate_profile",
+  "inputs": {
+    "profile": {
+      "components": [
+        { "component_id": "alpha", "operations": ["run"] },
+        { "component_id": "beta", "operations": ["inspect", "fly"] },
+        { "component_id": "mystery", "operations": ["x"] },
+        { "component_id": "alpha", "operations": ["stop"] }
+      ]
+    },
+    "catalog": {
+      "alpha": ["run", "stop"],
+      "beta": ["inspect"]
+    }
+  }
+}

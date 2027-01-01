@@ -1,0 +1,17 @@
+{
+  "operation": "filter",
+  "inputs": {
+    "candidates": [
+      "https://example.com/a",
+      "https://www.example.com/b",
+      "https://blocked.example.com/c",
+      "https://other.test/d",
+      "ftp://example.com/e",
+      "https://badexample.com/f"
+    ],
+    "policy": {
+      "allow": ["example.com"],
+      "deny": ["blocked.example.com"]
+    }
+  }
+}

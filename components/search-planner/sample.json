@@ -1,0 +1,1 @@
+{ "operation": "allocate", "inputs": { "total": 10, "sources": ["site-a", "site-b", "site-c"] } }

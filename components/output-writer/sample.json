@@ -1,0 +1,1 @@
+{ "operation": "render", "inputs": { "format": "csv", "records": [ { "value": "商品A", "source": "https://example.com/a" }, { "value": "商品B", "source": "https://example.com/b" } ] } }
